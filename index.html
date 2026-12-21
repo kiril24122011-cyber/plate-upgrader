@@ -295,9 +295,9 @@ async function openCase(cid, price) {
   wrap.classList.add('show');
 
   const pool = CASE_POOLS[cid];
-  const winIdx = 28;
+  const winIdx = 55;
   let html = '';
-  for (let i = 0; i < 35; i++) {
+  for (let i = 0; i < 62; i++) {
     const val = pool[Math.floor(Math.random() * pool.length)];
     const rar = getRarity(val, pool);
     html += `<div class="r-item ${rar}" id="ri-${i}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val / 1000000)}M</div></div>`;
@@ -309,7 +309,7 @@ async function openCase(cid, price) {
   void track.offsetWidth;
 
   const targetX = -(winIdx * 112 + 52 + (Math.floor(Math.random() * 50) - 25));
-  track.style.transition = 'transform 4s cubic-bezier(0.06, 0.9, 0.22, 1)';
+  track.style.transition = 'transform 4.3s cubic-bezier(0.06, 0.9, 0.22, 1)';
   track.style.transform = `translateX(${targetX}px)`;
 
   try {
@@ -331,7 +331,7 @@ async function openCase(cid, price) {
       msg.innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
       msg.style.color = '#10b981';
       if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-    }, 4100);
+    }, 4400);
   } catch (e) { busy = false; wrap.classList.remove('show'); msg.innerText = 'Ошибка сети'; }
 }
 

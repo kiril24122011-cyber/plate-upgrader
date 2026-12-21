@@ -181,41 +181,56 @@ const tg = window.Telegram?.WebApp;
 if (tg) tg.expand();
 const user = tg?.initDataUnsafe?.user || { id: 0, first_name: 'Игрок', username: 'unknown' };
 document.getElementById('usr').innerText = '👤 ' + user.first_name;
-const TARGETS = [
+
+const TARGETS = new Array(
   { id: 'm1', val: 15000000, label: '15 000 000' },
   { id: 'm2', val: 30000000, label: '30 000 000' },
   { id: 'm3', val: 60000000, label: '60 000 000' },
   { id: 'm4', val: 120000000, label: '120 000 000' },
   { id: 'm5', val: 250000000, label: '250 000 000' },
   { id: 'm6', val: 500000000, label: '500 000 000' }
-];
-const FAKES = [
+);
+
+const CASE_POOLS = {
+  c1: new Array(1000000, 4000000, 10000000, 25000000),
+  c2: new Array(5000000, 15000000, 40000000, 100000000),
+  c3: new Array(20000000, 60000000, 150000000, 400000000)
+};
+
+const FAKES = new Array(
   '🔥 Alex выбил 120 000 000 в Апгрейдере!',
   '📦 Dima открыл Кейс Блатных и забрал 40 000 000!',
   '⚡ Kirill апгрейднул 15M до 60 000 000!',
   '👑 Vlad выбил 150 000 000 из Кейса Миллиардера!'
-];
+);
+
 let fIdx = 0;
-setInterval(() => { fIdx = (fIdx + 1) % FAKES.length; document.getElementById('live-txt').innerText = FAKES[fIdx]; }, 4500);
+setInterval(() => {
+  fIdx = (fIdx + 1) % FAKES.length;
+  const el = document.getElementById('live-txt');
+  if (el) el.innerText = FAKES[fIdx];
+}, 4500);
 
 let bal = 0, bet = 3000000, selId = null, busy = false, rot = 0;
 const fmt = n => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 async function syncUser() {
   if (!user.id) return;
-  const r = await fetch(`/api/user/${user.id}`);
-  const d = await r.json();
-  bal = d.balance;
-  if (d.rbx_nick) document.getElementById('adm-rbx').innerText = d.rbx_nick;
-  if (d.ref_link) document.getElementById('ref-inp').value = d.ref_link;
-  document.getElementById('ref-cnt').innerText = d.refs_count || 0;
-  document.getElementById('ref-earn').innerText = fmt(d.ref_earned || 0);
-  upd(); draw();
+  try {
+    const r = await fetch(`/api/user/${user.id}`);
+    const d = await r.json();
+    bal = d.balance || 0;
+    if (d.rbx_nick) document.getElementById('adm-rbx').innerText = d.rbx_nick;
+    if (d.ref_link) document.getElementById('ref-inp').value = d.ref_link;
+    document.getElementById('ref-cnt').innerText = d.refs_count || 0;
+    document.getElementById('ref-earn').innerText = fmt(d.ref_earned || 0);
+    upd(); draw();
+  } catch (e) {}
 }
 
 function swTab(t) {
   if (busy) return;
-  ['upg', 'case', 'ref'].forEach(k => {
+  new Array('upg', 'case', 'ref').forEach(k => {
     document.getElementById('tab-' + k).style.display = k === t ? 'block' : 'none';
     document.getElementById('nb-' + k).className = k === t ? 'nbtn active' : 'nbtn';
   });
@@ -223,15 +238,10 @@ function swTab(t) {
 
 function copyRef() {
   const inp = document.getElementById('ref-inp');
-  inp.select(); navigator.clipboard.writeText(inp.value);
+  inp.select();
+  navigator.clipboard.writeText(inp.value);
   if (tg?.showAlert) tg.showAlert('Реферальная ссылка скопирована!');
 }
-
-const CASE_POOLS = {
-  c1: new Array(1000000, 4000000, 10000000, 25000000),
-  c2: new Array(5000000, 15000000, 40000000, 100000000),
-  c3: new Array(20000000, 60000000, 150000000, 400000000)
-};
 
 function getRarity(val, pool) {
   const idx = pool.indexOf(val);
@@ -246,80 +256,55 @@ async function openCase(cid, price) {
   const msg = document.getElementById('case-msg');
   if (bal < price) { msg.innerText = '❌ Недостаточно валюты!'; msg.style.color = '#ef4444'; return; }
   busy = true; msg.innerText = '📦 Открываем кейс...'; msg.style.color = '#fff';
-
-  const r = await fetch('/api/open_case', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ user_id: user.id, case_id: cid })
-  });
-  const d = await r.json();
-  if (d.error) { busy = false; msg.innerText = d.error; return; }
-
-  const wrap = document.getElementById('r-wrap');
-  const track = document.getElementById('r-track');
-  wrap.classList.add('show');
-
-  const pool = CASE_POOLS[cid];
-  const winIdx = 28;
-  let html = '';
-  for (let i = 0; i < 35; i++) {
-    const val = (i === winIdx) ? d.prize : pool[Math.floor(Math.random() * pool.length)];
-    const rar = getRarity(val, pool);
-    html += `<div class="r-item ${rar}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val/1000000)}M</div></div>`;
-  }
-
-  track.style.transition = 'none';
-  track.style.transform = 'translateX(0px)';
-  track.innerHTML = html;
-  void track.offsetWidth;
-
-  const itemStep = 112;
-  const randomShift = Math.floor(Math.random() * 50) - 25;
-  const targetX = -(winIdx * itemStep + 52 + randomShift);
-
-  track.style.transition = 'transform 4s cubic-bezier(0.1, 0.85, 0.2, 1)';
-  track.style.transform = `translateX(${targetX}px)`;
-
-  setTimeout(() => {
-    busy = false; bal = d.balance; upd(); draw();
-    msg.innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
-    msg.style.color = '#10b981';
-    if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-  }, 4100);
+  try {
+    const r = await fetch('/api/open_case', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: user.id, case_id: cid })
+    });
+    const d = await r.json();
+    if (d.error) { busy = false; msg.innerText = d.error; return; }
+    const wrap = document.getElementById('r-wrap');
+    const track = document.getElementById('r-track');
+    wrap.classList.add('show');
+    const pool = CASE_POOLS[cid];
+    const winIdx = 28;
+    let html = '';
+    for (let i = 0; i < 35; i++) {
+      const val = (i === winIdx) ? d.prize : pool[Math.floor(Math.random() * pool.length)];
+      const rar = getRarity(val, pool);
+      html += `<div class="r-item ${rar}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val / 1000000)}M</div></div>`;
+    }
+    track.style.transition = 'none';
+    track.style.transform = 'translateX(0px)';
+    track.innerHTML = html;
+    void track.offsetWidth;
+    const targetX = -(winIdx * 112 + 52 + (Math.floor(Math.random() * 50) - 25));
+    track.style.transition = 'transform 4s cubic-bezier(0.1, 0.85, 0.2, 1)';
+    track.style.transform = `translateX(${targetX}px)`;
+    setTimeout(() => {
+      busy = false; bal = d.balance; upd(); draw();
+      msg.innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
+      msg.style.color = '#10b981';
+      if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    }, 4100);
+  } catch (e) { busy = false; msg.innerText = 'Ошибка сети'; }
 }
-
-  if (busy) return;
-  if (bal < price) { document.getElementById('case-msg').innerText = '❌ Недостаточно валюты!'; document.getElementById('case-msg').style.color = '#ef4444'; return; }
-  busy = true;
-  document.getElementById('case-msg').innerText = '📦 Открываем кейс...';
-  document.getElementById('case-msg').style.color = '#fff';
-  const r = await fetch('/api/open_case', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ user_id: user.id, case_id: cid })
-  });
-  const d = await r.json();
-  setTimeout(() => {
-    busy = false;
-    if (d.error) { document.getElementById('case-msg').innerText = d.error; return; }
-    bal = d.balance; upd(); draw();
-    document.getElementById('case-msg').innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
-    document.getElementById('case-msg').style.color = '#10b981';
-    if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-  }, 1200);
-}
-
 function openM(id) { if (!busy) document.getElementById(id).classList.add('open'); }
 function closeM(id) { document.getElementById(id).classList.remove('open'); }
+
 function swDep(t) {
   document.getElementById('dep-star-box').style.display = t === 'star' ? 'block' : 'none';
   document.getElementById('dep-rbx-box').style.display = t === 'rbx' ? 'block' : 'none';
   document.getElementById('dt-star').style.background = t === 'star' ? 'var(--accent)' : 'var(--card2)';
   document.getElementById('dt-rbx').style.background = t === 'rbx' ? 'var(--accent)' : 'var(--card2)';
 }
+
 function calcFee(v) {
   const sum = parseInt(v) || 0;
   const net = Math.floor(sum * 0.90);
   document.getElementById('fee-info').innerText = sum >= 10000000 ? `К зачислению (-10%): ${fmt(net)}` : 'Минимум 10 000 000';
 }
+
 async function sendRbxDep() {
   const nick = document.getElementById('dep-nick').value.trim();
   const sum = parseInt(document.getElementById('dep-sum').value);
@@ -331,6 +316,7 @@ async function sendRbxDep() {
   const d = await r.json();
   if (d.ok) { closeM('dep-m'); say('⏳ Заявка отправлена! Ожидайте проверки админа', '#3b82f6'); }
 }
+
 async function buyPack(packId) {
   closeM('dep-m');
   if (!user.id) { say('Откройте приложение внутри Telegram!', '#ef4444'); return; }
@@ -347,6 +333,7 @@ async function buyPack(packId) {
     });
   }
 }
+
 async function sendOut() {
   const nick = document.getElementById('rbx-nick').value.trim();
   const sum = parseInt(document.getElementById('out-sum').value);
@@ -358,15 +345,18 @@ async function sendOut() {
   const d = await r.json();
   if (d.ok) { bal = d.balance; upd(); draw(); closeM('out-m'); say('📤 Заявка отправлена админу!', '#3b82f6'); }
 }
+
 function onSlide(v) { if (!busy) { bet = parseInt(v); upd(); } }
 function setBet(v) { if (!busy) { bet = Math.max(1000000, Math.min(v, bal)); document.getElementById('bet-range').value = bet; upd(); } }
 function pick(id) { if (!busy) { selId = id; upd(); draw(); } }
 function say(t, c) { const m = document.getElementById('msg'); m.innerText = t; m.style.color = c; }
+
 function draw() {
   document.getElementById('bal').innerText = fmt(bal);
   document.getElementById('bet-range').max = Math.max(1000000, bal);
   document.getElementById('grid').innerHTML = TARGETS.map(i => `<div class="card ${i.id===selId?'sel':''}" onclick="pick('${i.id}')"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Выигрыш</div><div class="money-val">${i.label}</div></div>`).join('');
 }
+
 function upd() {
   document.getElementById('s1-val').innerText = fmt(bet);
   document.getElementById('bet-lbl').innerText = fmt(bet);
@@ -387,15 +377,14 @@ function upd() {
   document.getElementById('whl').style.background = `conic-gradient(#10b981 ${(ch/100)*360}deg, #1b2238 0deg)`;
   document.getElementById('pct').innerText = ch.toFixed(2) + '%'; btn.disabled = false; btn.innerText = 'КРУТИТЬ АПГРЕЙД';
 }
+
 async function spin() {
   const item = TARGETS.find(i => i.id === selId);
   if (busy || !item || bet > bal || item.val <= bet) return;
   busy = true; document.getElementById('btn').disabled = true; say('Крутим колесо...', '#fff');
-
   const ptr = document.getElementById('ptr');
   ptr.style.transition = 'none';
   ptr.classList.add('spinning');
-
   try {
     const r = await fetch('/api/spin', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -403,27 +392,23 @@ async function spin() {
     });
     const d = await r.json();
     if (d.error) { ptr.classList.remove('spinning'); busy = false; say(d.error, '#ef4444'); upd(); return; }
-
     ptr.classList.remove('spinning');
     ptr.style.transform = `rotate(${rot % 360}deg)`;
     void ptr.offsetWidth;
     ptr.style.transition = 'transform 3.2s cubic-bezier(0.12, 0.85, 0.22, 1)';
-
     rot = (rot % 360) + 1800 + (d.roll / 100) * 360;
     ptr.style.transform = `rotate(${rot}deg)`;
-
     setTimeout(() => {
       busy = false; bal = d.balance;
       if (d.win) { say(`🎉 ПОБЕДА! +${item.label} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
       else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
       upd(); draw();
     }, 3300);
-  } catch (e) {
-    ptr.classList.remove('spinning'); busy = false; say('Ошибка сети', '#ef4444'); upd();
-  }
+  } catch (e) { ptr.classList.remove('spinning'); busy = false; say('Ошибка сети', '#ef4444'); upd(); }
 }
 
 syncUser(); upd(); draw();
 </script>
+
 </body>
 </html>

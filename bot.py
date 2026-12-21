@@ -7,12 +7,12 @@ from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import CommandStart
 from aiogram.types import LabeledPrice, PreCheckoutQuery, WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_ВАШ_ТОКЕН"
-BOT_USERNAME = "ВАШ_БОТ_БЕЗ_СОБАЧКИ_bot"
+BOT_TOKEN = "9135048031:AAE4CPrA0OINwboxbBiOTRQgMFffCxv5D2I"
+BOT_USERNAME = "PlateMoneyUpgrader_bot"
 ADMIN_ID = 5916757244
-WEBAPP_URL = "https://onrender.com"
+WEBAPP_URL = "https://plate-upgrader.onrender.com"
 ROBLOX_NICK = "GHJKL246T678"
-DATABASE_URL = "ВСТАВЬТЕ_СЮДА_ССЫЛКУ_POSTGRESQL_ИЗ_NEON"
+DATABASE_URL = "postgresql://neondb_owner:npg_zPmyxBX8qH7N@ep-holy-waterfall-bh1s5ypn-pooler.c-10.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()

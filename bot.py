@@ -9,7 +9,7 @@ from aiogram.types import LabeledPrice, PreCheckoutQuery, WebAppInfo, InlineKeyb
 
 BOT_TOKEN = "9135048031:AAE4CPrA0OINwboxbBiOTRQgMFffCxv5D2I"
 ADMIN_ID = 5916757244  # ВСТАВЬТЕ СЮДА СВОЙ TELEGRAM ID (ЦИФРАМИ)
-WEBAPP_URL = "https://onrender.com"  # Вставите свою ссылку на Шаге 4
+WEBAPP_URL = "https://plate-upgrader.onrender.com"  # Вставите свою ссылку на Шаге 4
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()

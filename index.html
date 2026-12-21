@@ -256,39 +256,52 @@ async function openCase(cid, price) {
   const msg = document.getElementById('case-msg');
   if (bal < price) { msg.innerText = '❌ Недостаточно валюты!'; msg.style.color = '#ef4444'; return; }
   busy = true; msg.innerText = '📦 Открываем кейс...'; msg.style.color = '#fff';
+
+  const wrap = document.getElementById('r-wrap');
+  const track = document.getElementById('r-track');
+  wrap.classList.add('show');
+
+  const pool = CASE_POOLS[cid];
+  const winIdx = 28;
+  let html = '';
+  for (let i = 0; i < 35; i++) {
+    const val = pool[Math.floor(Math.random() * pool.length)];
+    const rar = getRarity(val, pool);
+    html += `<div class="r-item ${rar}" id="ri-${i}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val / 1000000)}M</div></div>`;
+  }
+
+  track.style.transition = 'none';
+  track.style.transform = 'translateX(0px)';
+  track.innerHTML = html;
+  void track.offsetWidth;
+
+  const targetX = -(winIdx * 112 + 52 + (Math.floor(Math.random() * 50) - 25));
+  track.style.transition = 'transform 4s cubic-bezier(0.06, 0.9, 0.22, 1)';
+  track.style.transform = `translateX(${targetX}px)`;
+
   try {
     const r = await fetch('/api/open_case', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: user.id, case_id: cid })
     });
     const d = await r.json();
-    if (d.error) { busy = false; msg.innerText = d.error; return; }
-    const wrap = document.getElementById('r-wrap');
-    const track = document.getElementById('r-track');
-    wrap.classList.add('show');
-    const pool = CASE_POOLS[cid];
-    const winIdx = 28;
-    let html = '';
-    for (let i = 0; i < 35; i++) {
-      const val = (i === winIdx) ? d.prize : pool[Math.floor(Math.random() * pool.length)];
-      const rar = getRarity(val, pool);
-      html += `<div class="r-item ${rar}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val / 1000000)}M</div></div>`;
+    if (d.error) { busy = false; wrap.classList.remove('show'); msg.innerText = d.error; return; }
+
+    const winCard = document.getElementById('ri-' + winIdx);
+    if (winCard) {
+      winCard.className = 'r-item ' + getRarity(d.prize, pool);
+      winCard.innerHTML = `<div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(d.prize / 1000000)}M</div>`;
     }
-    track.style.transition = 'none';
-    track.style.transform = 'translateX(0px)';
-    track.innerHTML = html;
-    void track.offsetWidth;
-    const targetX = -(winIdx * 112 + 52 + (Math.floor(Math.random() * 50) - 25));
-    track.style.transition = 'transform 4s cubic-bezier(0.1, 0.85, 0.2, 1)';
-    track.style.transform = `translateX(${targetX}px)`;
+
     setTimeout(() => {
       busy = false; bal = d.balance; upd(); draw();
       msg.innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
       msg.style.color = '#10b981';
       if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
     }, 4100);
-  } catch (e) { busy = false; msg.innerText = 'Ошибка сети'; }
+  } catch (e) { busy = false; wrap.classList.remove('show'); msg.innerText = 'Ошибка сети'; }
 }
+
 function openM(id) { if (!busy) document.getElementById(id).classList.add('open'); }
 function closeM(id) { document.getElementById(id).classList.remove('open'); }
 
@@ -383,6 +396,15 @@ async function spin() {
   if (busy || !item || bet > bal || item.val <= bet) return;
   busy = true; document.getElementById('btn').disabled = true; say('Крутим колесо...', '#fff');
 
+  const ptr = document.getElementById('ptr');
+  const baseRot = rot % 360;
+  ptr.style.transition = 'none';
+  ptr.style.transform = `rotate(${baseRot}deg)`;
+  void ptr.offsetWidth;
+
+  ptr.style.transition = 'transform 4s cubic-bezier(0.05, 0.92, 0.22, 1)';
+  ptr.style.transform = `rotate(${baseRot + 2520}deg)`;
+
   try {
     const r = await fetch('/api/spin', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -391,13 +413,6 @@ async function spin() {
     const d = await r.json();
     if (d.error) { busy = false; say(d.error, '#ef4444'); upd(); return; }
 
-    const ptr = document.getElementById('ptr');
-    const baseRot = rot % 360;
-    ptr.style.transition = 'none';
-    ptr.style.transform = `rotate(${baseRot}deg)`;
-    void ptr.offsetWidth;
-
-    ptr.style.transition = 'transform 3.8s cubic-bezier(0.04, 0.94, 0.22, 1)';
     rot = baseRot + 2520 + (d.roll / 100) * 360;
     ptr.style.transform = `rotate(${rot}deg)`;
 
@@ -406,11 +421,10 @@ async function spin() {
       if (d.win) { say(`🎉 ПОБЕДА! +${item.label} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
       else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
       upd(); draw();
-    }, 3900);
-  } catch (e) {
-    busy = false; say('Ошибка сети', '#ef4444'); upd();
-  }
+    }, 4100);
+  } catch (e) { busy = false; say('Ошибка сети', '#ef4444'); upd(); }
 }
+
 
 
 syncUser(); upd(); draw();

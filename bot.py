@@ -16,10 +16,10 @@ dp = Dispatcher()
 app = FastAPI()
 
 PACKAGES = {
-    "p1": {"amount": 60000000, "stars": 10, "title": "60 000 000 валюты"},
-    "p2": {"amount": 150000000, "stars": 25, "title": "150 000 000 валюты"},
-    "p3": {"amount": 300000000, "stars": 50, "title": "300 000 000 валюты"},
-    "p4": {"amount": 600000000, "stars": 100, "title": "600 000 000 валюты"},
+    "p1": {"amount": 50000000, "stars": 10, "title": "50 000 000 валюты"},
+    "p2": {"amount": 125000000, "stars": 25, "title": "125 000 000 валюты"},
+    "p3": {"amount": 250000000, "stars": 50, "title": "250 000 000 валюты"},
+    "p4": {"amount": 500000000, "stars": 100, "title": "500 000 000 валюты"},
 }
 
 async def init_db():

@@ -85,11 +85,24 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 </div>
 <div class="modal" id="dep-m">
   <div class="m-box">
-    <div class="m-title"><span>⚡ Пополнение (1 ⭐ = 5M)</span><span style="cursor:pointer" onclick="closeM('dep-m')">✕</span></div>
-    <div class="pack" onclick="buyPack('p1')"><span>💰 50 000 000</span><span style="color:#fbbf24;font-weight:800">10 ⭐</span></div>
-    <div class="pack" onclick="buyPack('p2')"><span>💰 125 000 000</span><span style="color:#fbbf24;font-weight:800">25 ⭐</span></div>
-    <div class="pack" onclick="buyPack('p3')"><span>💰 250 000 000</span><span style="color:#fbbf24;font-weight:800">50 ⭐</span></div>
-    <div class="pack" onclick="buyPack('p4')"><span>💰 500 000 000</span><span style="color:#fbbf24;font-weight:800">100 ⭐</span></div>
+    <div class="m-title"><span>⚡ Пополнение баланса</span><span style="cursor:pointer" onclick="closeM('dep-m')">✕</span></div>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <button class="qbtn" id="dt-star" style="background:var(--accent)" onclick="swDep('star')">⭐ Звёзды (1⭐=5M)</button>
+      <button class="qbtn" id="dt-rbx" onclick="swDep('rbx')">🎮 Из Roblox</button>
+    </div>
+    <div id="dep-star-box">
+      <div class="pack" onclick="buyPack('p1')"><span>💰 50 000 000</span><span style="color:#fbbf24;font-weight:800">10 ⭐</span></div>
+      <div class="pack" onclick="buyPack('p2')"><span>💰 125 000 000</span><span style="color:#fbbf24;font-weight:800">25 ⭐</span></div>
+      <div class="pack" onclick="buyPack('p3')"><span>💰 250 000 000</span><span style="color:#fbbf24;font-weight:800">50 ⭐</span></div>
+      <div class="pack" onclick="buyPack('p4')"><span>💰 500 000 000</span><span style="color:#fbbf24;font-weight:800">100 ⭐</span></div>
+    </div>
+    <div id="dep-rbx-box" style="display:none">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Переведите от <b style="color:#fff">10 000 000</b> на ник <b id="adm-rbx" style="color:#fff">...</b> (комиссия 10%):</div>
+      <input class="inp" id="dep-nick" placeholder="Ваш ник в Roblox">
+      <input class="inp" id="dep-sum" type="number" placeholder="Сумма перевода (от 10000000)" oninput="calcFee(this.value)">
+      <div id="fee-info" style="font-size:12px;color:var(--green);margin-bottom:10px;font-weight:700">К зачислению (-10%): 0</div>
+      <button class="btn" onclick="sendRbxDep()">Я перевёл (отправить заявку)</button>
+    </div>
   </div>
 </div>
 <div class="modal" id="out-m">
@@ -120,10 +133,34 @@ async function syncUser() {
   if (!user.id) return;
   const r = await fetch(`/api/user/${user.id}`);
   const d = await r.json();
-  bal = d.balance; upd(); draw();
+  bal = d.balance;
+  if (d.rbx_nick) document.getElementById('adm-rbx').innerText = d.rbx_nick;
+  upd(); draw();
 }
 function openM(id) { if (!busy) document.getElementById(id).classList.add('open'); }
 function closeM(id) { document.getElementById(id).classList.remove('open'); }
+function swDep(t) {
+  document.getElementById('dep-star-box').style.display = t === 'star' ? 'block' : 'none';
+  document.getElementById('dep-rbx-box').style.display = t === 'rbx' ? 'block' : 'none';
+  document.getElementById('dt-star').style.background = t === 'star' ? 'var(--accent)' : 'var(--card2)';
+  document.getElementById('dt-rbx').style.background = t === 'rbx' ? 'var(--accent)' : 'var(--card2)';
+}
+function calcFee(v) {
+  const sum = parseInt(v) || 0;
+  const net = Math.floor(sum * 0.90);
+  document.getElementById('fee-info').innerText = sum >= 10000000 ? `К зачислению (-10%): ${fmt(net)}` : 'Минимум 10 000 000';
+}
+async function sendRbxDep() {
+  const nick = document.getElementById('dep-nick').value.trim();
+  const sum = parseInt(document.getElementById('dep-sum').value);
+  if (!nick || !sum || sum < 10000000) { alert('Введите ваш ник и сумму от 10 000 000'); return; }
+  const r = await fetch('/api/rbx_deposit', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: user.id, username: user.username || user.first_name, nick, amount: sum })
+  });
+  const d = await r.json();
+  if (d.ok) { closeM('dep-m'); say('⏳ Заявка отправлена! Ожидайте проверки админа', '#3b82f6'); }
+}
 async function buyPack(packId) {
   closeM('dep-m');
   if (!user.id) { say('Откройте приложение внутри Telegram!', '#ef4444'); return; }

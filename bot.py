@@ -127,7 +127,7 @@ async def cmd_start(message: types.Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="🚀 Открыть Апгрейдер", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
-    await message.answer("Добро пожаловать! Курс: 1 ⭐ = 6 000 000 валюты.\nНажмите кнопку ниже, чтобы играть:", reply_markup=kb)
+    await message.answer("Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nНажмите кнопку ниже, чтобы играть:", reply_markup=kb)
 
 async def main():
     await init_db()

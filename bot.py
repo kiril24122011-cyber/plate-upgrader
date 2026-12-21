@@ -135,7 +135,7 @@ async def api_spin(req: SpinReq):
     data = await get_user_data(req.user_id)
     if req.bet < 1000000 or req.bet > data["balance"] or req.target <= req.bet:
         return {"error": "Ошибка ставки или баланса"}
-            chance = min(65.0, max(1.0, (req.bet / req.target) * 70.0))
+    chance = min(65.0, max(1.0, (req.bet / req.target) * 70.0))
     roll = random.uniform(0, 100)
     win = roll <= chance
     await add_bal(req.user_id, -req.bet)

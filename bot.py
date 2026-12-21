@@ -8,8 +8,9 @@ from aiogram.filters import CommandStart
 from aiogram.types import LabeledPrice, PreCheckoutQuery, WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 
 BOT_TOKEN = "9135048031:AAE4CPrA0OINwboxbBiOTRQgMFffCxv5D2I"
-ADMIN_ID = 5916757244  # ВСТАВЬТЕ СЮДА СВОЙ TELEGRAM ID (ЦИФРАМИ)
-WEBAPP_URL = "https://plate-upgrader.onrender.com"  # Вставите свою ссылку на Шаге 4
+ADMIN_ID = 5916757244  # ВСТАВЬТЕ СЮДА ВАШ TELEGRAM ID
+WEBAPP_URL = "https://plate-upgrader.onrender.com"
+ROBLOX_NICK = "GHJKL246T678"  # ВПИШИТЕ СЮДА СВОЙ НИК В ROBLOX
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
@@ -48,7 +49,7 @@ async def serve_app():
 
 @app.get("/api/user/{user_id}")
 async def api_user(user_id: int):
-    return {"balance": await get_bal(user_id)}
+    return {"balance": await get_bal(user_id), "rbx_nick": ROBLOX_NICK}
 
 class InvoiceReq(BaseModel):
     user_id: int
@@ -68,6 +69,33 @@ async def api_invoice(req: InvoiceReq):
         prices=[LabeledPrice(label=pack["title"], amount=pack["stars"])]
     )
     return {"link": link}
+
+class RbxDepReq(BaseModel):
+    user_id: int
+    username: str
+    nick: str
+    amount: int
+
+@app.post("/api/rbx_deposit")
+async def api_rbx_deposit(req: RbxDepReq):
+    if req.amount < 10000000:
+        return {"error": "Минимум 10 000 000"}
+    net_amount = int(req.amount * 0.90)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{req.user_id}:{net_amount}"),
+        InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{req.user_id}")
+    ]])
+    await bot.send_message(
+        ADMIN_ID,
+        f"📥 <b>ПОПОЛНЕНИЕ ИЗ ROBLOX</b>\n\n"
+        f"👤 Игрок: @{req.username} (ID: <code>{req.user_id}</code>)\n"
+        f"🎮 Его ник в Roblox: <code>{req.nick}</code>\n"
+        f"💸 Перевёл в игре: <b>{req.amount:,}</b>\n"
+        f"💰 К зачислению (-10%): <b>{net_amount:,}</b>".replace(",", " "),
+        parse_mode="HTML",
+        reply_markup=kb
+    )
+    return {"ok": True}
 
 class SpinReq(BaseModel):
     user_id: int
@@ -109,6 +137,20 @@ async def api_withdraw(req: WithdrawReq):
     )
     return {"ok": True, "balance": await get_bal(req.user_id)}
 
+@dp.callback_query(F.data.startswith("ok:"))
+async def approve_dep(call: types.CallbackQuery):
+    _, uid_s, amt_s = call.data.split(":")
+    uid, amt = int(uid_s), int(amt_s)
+    await add_bal(uid, amt)
+    await call.message.edit_text(text=call.message.text + "\n\n✅ <b>ОДОБРЕНО И НАЧИСЛЕНО</b>", parse_mode="HTML")
+    await bot.send_message(uid, f"✅ Ваш перевод из Roblox подтверждён! С учётом комиссии 10% зачислено <b>{amt:,}</b> валюты.".replace(",", " "), parse_mode="HTML")
+
+@dp.callback_query(F.data.startswith("no:"))
+async def reject_dep(call: types.CallbackQuery):
+    uid = int(call.data.split(":")[1])
+    await call.message.edit_text(text=call.message.text + "\n\n❌ <b>ОТКЛОНЕНО</b>", parse_mode="HTML")
+    await bot.send_message(uid, "❌ Ваша заявка на пополнение из Roblox отклонена (перевод не найден).")
+
 @dp.pre_checkout_query()
 async def pre_checkout(query: PreCheckoutQuery):
     await query.answer(ok=True)
@@ -121,6 +163,25 @@ async def on_paid(message: types.Message):
     if pack:
         await add_bal(int(user_id_str), pack["amount"])
         await message.answer(f"✅ Оплата прошла! На ваш баланс зачислено <b>{pack['title']}</b>.", parse_mode="HTML")
+
+@dp.message(F.text.startswith("/give"))
+async def cmd_give(message: types.Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = message.text.split()
+    try:
+        if len(parts) == 2:
+            target_id, amount = message.from_user.id, int(parts[1])
+        elif len(parts) == 3:
+            target_id, amount = int(parts[1]), int(parts[2])
+        else:
+            await message.answer("Формат:\n<code>/give 100000000</code> — себе\n<code>/give ID_ИГРОКА 50000000</code> — игроку", parse_mode="HTML")
+            return
+        await add_bal(target_id, amount)
+        new_bal = await get_bal(target_id)
+        await message.answer(f"✅ Начислено <b>{amount:,}</b> игроку <code>{target_id}</code>.\nНовый баланс: <b>{new_bal:,}</b>".replace(",", " "), parse_mode="HTML")
+    except ValueError:
+        await message.answer("❌ Сумма и ID должны быть числами без пробелов.")
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):

@@ -397,13 +397,19 @@ async function spin() {
   busy = true; document.getElementById('btn').disabled = true; say('Крутим колесо...', '#fff');
 
   const ptr = document.getElementById('ptr');
-  const baseRot = rot % 360;
-  ptr.style.transition = 'none';
-  ptr.style.transform = `rotate(${baseRot}deg)`;
-  void ptr.offsetWidth;
+  let cur = rot % 360;
+  let spinning = true;
+  let last = performance.now();
 
-  ptr.style.transition = 'transform 4s cubic-bezier(0.05, 0.92, 0.22, 1)';
-  ptr.style.transform = `rotate(${baseRot + 2520}deg)`;
+  function loop(now) {
+    if (!spinning) return;
+    cur = (cur + (now - last) * 0.9) % 360;
+    last = now;
+    ptr.style.transition = 'none';
+    ptr.style.transform = `rotate(${cur}deg)`;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
 
   try {
     const r = await fetch('/api/spin', {
@@ -411,9 +417,15 @@ async function spin() {
       body: JSON.stringify({ user_id: user.id, bet, target: item.val })
     });
     const d = await r.json();
+    spinning = false;
     if (d.error) { busy = false; say(d.error, '#ef4444'); upd(); return; }
 
-    rot = baseRot + 2520 + (d.roll / 100) * 360;
+    const targetDeg = (d.roll / 100) * 360;
+    const diff = (targetDeg - cur + 360) % 360;
+    rot = cur + 1440 + diff;
+
+    void ptr.offsetWidth;
+    ptr.style.transition = 'transform 3.2s cubic-bezier(0.12, 0.88, 0.25, 1)';
     ptr.style.transform = `rotate(${rot}deg)`;
 
     setTimeout(() => {
@@ -421,9 +433,12 @@ async function spin() {
       if (d.win) { say(`🎉 ПОБЕДА! +${item.label} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
       else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
       upd(); draw();
-    }, 4100);
-  } catch (e) { busy = false; say('Ошибка сети', '#ef4444'); upd(); }
+    }, 3300);
+  } catch (e) {
+    spinning = false; busy = false; say('Ошибка сети', '#ef4444'); upd();
+  }
 }
+
 
 
 

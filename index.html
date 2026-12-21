@@ -382,23 +382,23 @@ async function spin() {
   const item = TARGETS.find(i => i.id === selId);
   if (busy || !item || bet > bal || item.val <= bet) return;
   busy = true; document.getElementById('btn').disabled = true; say('Крутим колесо...', '#fff');
-  const ptr = document.getElementById('ptr');
-  ptr.style.transition = 'none';
-  ptr.classList.add('spinning');
+
   try {
     const r = await fetch('/api/spin', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: user.id, bet, target: item.val })
     });
     const d = await r.json();
-    if (d.error) { ptr.classList.remove('spinning'); busy = false; say(d.error, '#ef4444'); upd(); return; }
-        ptr.classList.remove('spinning');
+    if (d.error) { busy = false; say(d.error, '#ef4444'); upd(); return; }
+
+    const ptr = document.getElementById('ptr');
     const baseRot = rot % 360;
+    ptr.style.transition = 'none';
     ptr.style.transform = `rotate(${baseRot}deg)`;
     void ptr.offsetWidth;
-    ptr.style.transition = 'transform 3.5s cubic-bezier(0.08, 0.92, 0.25, 1)';
 
-    rot = baseRot + 2160 + (d.roll / 100) * 360;
+    ptr.style.transition = 'transform 3.8s cubic-bezier(0.04, 0.94, 0.22, 1)';
+    rot = baseRot + 2520 + (d.roll / 100) * 360;
     ptr.style.transform = `rotate(${rot}deg)`;
 
     setTimeout(() => {
@@ -406,9 +406,12 @@ async function spin() {
       if (d.win) { say(`🎉 ПОБЕДА! +${item.label} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
       else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
       upd(); draw();
-    }, 3600);
-  } catch (e) { ptr.classList.remove('spinning'); busy = false; say('Ошибка сети', '#ef4444'); upd(); }
+    }, 3900);
+  } catch (e) {
+    busy = false; say('Ошибка сети', '#ef4444'); upd();
+  }
 }
+
 
 syncUser(); upd(); draw();
 </script>

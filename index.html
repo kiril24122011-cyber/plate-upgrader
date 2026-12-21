@@ -38,6 +38,11 @@ body { background: radial-gradient(circle at 50% -10%, #1e2952 0%, var(--bg) 65%
 .r-item.rare { border-bottom-color: #3b82f6; background: linear-gradient(180deg, #12182b, rgba(59,130,246,0.15)); }
 .r-item.epic { border-bottom-color: #a855f7; background: linear-gradient(180deg, #12182b, rgba(168,85,247,0.2)); }
 .r-item.gold { border-bottom-color: #fbbf24; background: linear-gradient(180deg, #12182b, rgba(245,158,11,0.25)); color: #fbbf24; }
+.crash-box { position: relative; width: 100%; height: 175px; background: radial-gradient(circle at 50% 80%, #1e2952 0%, #07090f 85%); border: 1px solid #2d3a63; border-radius: 18px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; margin-bottom: 12px; }
+.crash-mult { font-size: 46px; font-weight: 900; color: #fff; text-shadow: 0 0 20px rgba(59,130,246,0.6); z-index: 2; }
+.crash-mult.boom { color: #ef4444; text-shadow: 0 0 25px rgba(239,68,68,0.8); }
+.crash-mult.win { color: #10b981; text-shadow: 0 0 25px rgba(16,185,129,0.8); }
+.crash-car { font-size: 38px; transition: transform 0.1s linear; margin-bottom: 4px; }
 
 .ptr { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 20px solid #fff; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); filter: drop-shadow(0 0 8px #fff); }
 .bet-box { width: 100%; background: rgba(7, 9, 15, 0.7); padding: 10px; border-radius: 14px; margin-bottom: 12px; border: 1px solid #232d4b; }
@@ -126,6 +131,26 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
     </div>
     <div class="msg" id="case-msg"></div>
   </div>
+    <div id="tab-crash" style="display:none">
+    <div class="crash-box">
+      <div class="crash-car" id="cr-car">🏎️</div>
+      <div class="crash-mult" id="cr-mult">x1.00</div>
+      <div style="font-size:11px;color:var(--muted)" id="cr-sub">Сделайте ставку и жмите Старт</div>
+    </div>
+    <div class="bet-box">
+      <div class="bet-top"><span>Ставка в Краш:</span><span id="cr-bet-lbl" style="color:#fff;font-weight:800">2 000 000</span></div>
+      <input type="range" id="cr-range" min="1000000" max="100000000" step="1000000" value="2000000" oninput="onCrSlide(this.value)">
+      <div class="quick-bets">
+        <button class="qbtn" onclick="setCrBet(1000000)">1M</button>
+        <button class="qbtn" onclick="setCrBet(5000000)">5M</button>
+        <button class="qbtn" onclick="setCrBet(15000000)">15M</button>
+        <button class="qbtn" onclick="setCrBet(bal)">MAX</button>
+      </div>
+    </div>
+    <button class="btn" id="cr-btn" onclick="handleCrash()">🚀 СТАРТ ГОНКИ</button>
+    <div class="msg" id="cr-msg"></div>
+  </div>
+
   <div id="tab-ref" style="display:none">
     <div class="ref-card">
       <div style="font-size:34px;margin-bottom:6px">🤝</div>
@@ -143,6 +168,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 <div class="nav"><div class="nav-in">
   <button class="nbtn active" id="nb-upg" onclick="swTab('upg')"><span>🎯</span><span>Апгрейд</span></button>
   <button class="nbtn" id="nb-case" onclick="swTab('case')"><span>📦</span><span>Кейсы</span></button>
+  <button class="nbtn" id="nb-crash" onclick="swTab('crash')"><span>🏎️</span><span>Краш</span></button>
+
   <button class="nbtn" id="nb-ref" onclick="swTab('ref')"><span>🤝</span><span>Друзья</span></button>
 </div></div>
 <div class="modal" id="dep-m">
@@ -230,7 +257,7 @@ async function syncUser() {
 
 function swTab(t) {
   if (busy) return;
-  new Array('upg', 'case', 'ref').forEach(k => {
+  new Array('upg', 'case', 'crash', 'ref').forEach(k => {
     document.getElementById('tab-' + k).style.display = k === t ? 'block' : 'none';
     document.getElementById('nb-' + k).className = k === t ? 'nbtn active' : 'nbtn';
   });
@@ -367,6 +394,7 @@ function say(t, c) { const m = document.getElementById('msg'); m.innerText = t; 
 function draw() {
   document.getElementById('bal').innerText = fmt(bal);
   document.getElementById('bet-range').max = Math.max(1000000, bal);
+    const crR = document.getElementById('cr-range'); if (crR) crR.max = Math.max(1000000, bal);
   document.getElementById('grid').innerHTML = TARGETS.map(i => `<div class="card ${i.id===selId?'sel':''}" onclick="pick('${i.id}')"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">Выигрыш</div><div class="money-val">${i.label}</div></div>`).join('');
 }
 
@@ -455,6 +483,56 @@ async function spin() {
     if (d.error) { busy = false; say(d.error, '#ef4444'); upd(); return; }
     serverData = d;
   } catch (e) { busy = false; say('Ошибка сети', '#ef4444'); upd(); }
+}
+let crBet = 2000000, crActive = false, crCur = 1.00, crTarget = 1.00, crTimer = null;
+function onCrSlide(v) { if (!crActive) { crBet = parseInt(v); document.getElementById('cr-bet-lbl').innerText = fmt(crBet); } }
+function setCrBet(v) { if (!crActive) { crBet = Math.max(1000000, Math.min(v, bal)); document.getElementById('cr-range').value = crBet; document.getElementById('cr-bet-lbl').innerText = fmt(crBet); } }
+
+async function handleCrash() {
+  const btn = document.getElementById('cr-btn'), mEl = document.getElementById('cr-mult'), car = document.getElementById('cr-car'), msg = document.getElementById('cr-msg');
+  if (!crActive) {
+    if (busy || crBet > bal || bal < 1000000) { msg.innerText = '❌ Недостаточно валюты!'; msg.style.color = '#ef4444'; return; }
+    busy = true; crActive = true; btn.disabled = true; msg.innerText = '';
+    mEl.className = 'crash-mult'; mEl.innerText = 'x1.00'; car.innerText = '🏎️';
+    const r = await fetch('/api/crash_start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, bet: crBet }) });
+    const d = await r.json();
+    if (d.error) { busy = false; crActive = false; btn.disabled = false; msg.innerText = d.error; return; }
+    bal = d.balance; upd(); draw();
+    crTarget = d.crash_at; crCur = 1.00;
+    btn.disabled = false; btn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+    const startT = performance.now();
+    crTimer = setInterval(() => {
+      const sec = (performance.now() - startT) / 1000;
+      crCur = parseFloat((1 + Math.pow(sec, 1.55) * 0.35).toFixed(2));
+      if (crCur >= crTarget) {
+        clearInterval(crTimer); crActive = false; busy = false;
+        mEl.innerText = `x${crTarget.toFixed(2)}`; mEl.className = 'crash-mult boom'; car.innerText = '💥';
+        btn.style.background = ''; btn.innerText = '🚀 СТАРТ ГОНКИ';
+        msg.innerText = `💥 Улетела на x${crTarget.toFixed(2)}! Ставка сгорела`; msg.style.color = '#ef4444';
+        if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+      } else {
+        mEl.innerText = `x${crCur.toFixed(2)}`;
+        btn.innerText = `💰 ЗАБРАТЬ ${fmt(Math.floor(crBet * crCur))}`;
+        car.style.transform = `translateY(${-Math.min(25, sec * 4)}px) scale(${1 + Math.min(0.25, sec * 0.03)})`;
+      }
+    }, 50);
+  } else {
+    clearInterval(crTimer); crActive = false; btn.disabled = true;
+    const takeMult = crCur;
+    const r = await fetch('/api/crash_cashout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, mult: takeMult }) });
+    const d = await r.json();
+    busy = false; btn.disabled = false; btn.style.background = ''; btn.innerText = '🚀 СТАРТ ГОНКИ';
+    car.style.transform = 'none';
+    if (d.ok) {
+      bal = d.balance; upd(); draw();
+      mEl.className = 'crash-mult win';
+      msg.innerText = `🎉 Успели! Выигрыш +${fmt(d.win)} (x${takeMult.toFixed(2)})`; msg.style.color = '#10b981';
+      if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    } else {
+      mEl.className = 'crash-mult boom'; car.innerText = '💥';
+      msg.innerText = '💥 Не успели! Тачка разбилась'; msg.style.color = '#ef4444';
+    }
+  }
 }
 
 syncUser(); upd(); draw();

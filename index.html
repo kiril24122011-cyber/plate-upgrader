@@ -27,7 +27,18 @@ body { background: radial-gradient(circle at 50% -10%, #1e2952 0%, var(--bg) 65%
 .wheel { width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(var(--green) 0deg, #1b2238 0deg); display: flex; justify-content: center; align-items: center; box-shadow: 0 0 25px rgba(16,185,129,0.25); }
 .inner { width: 146px; height: 146px; background: #0e1320; border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 2px solid #283457; box-shadow: inset 0 0 15px rgba(0,0,0,0.8); }
 .pct { font-size: 29px; font-weight: 900; background: linear-gradient(180deg, #fff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.ptr-box { position: absolute; inset: 0; transition: transform 3.5s cubic-bezier(0.15, 0.85, 0.25, 1); pointer-events: none; }
+@keyframes fastSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.ptr-box.spinning { animation: fastSpin 0.4s linear infinite; }
+.ptr-box { position: absolute; inset: 0; transition: transform 3.2s cubic-bezier(0.12, 0.85, 0.22, 1); pointer-events: none; }
+.roulette-wrap { display: none; position: relative; width: 100%; height: 96px; background: #07090f; border: 2px solid #2d3a63; border-radius: 16px; overflow: hidden; margin-bottom: 14px; box-shadow: inset 0 0 20px rgba(0,0,0,0.9); }
+.roulette-wrap.show { display: block; }
+.r-pin { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fbbf24; box-shadow: 0 0 10px #fbbf24; z-index: 10; transform: translateX(-50%); }
+.r-track { display: flex; align-items: center; height: 100%; gap: 8px; padding-left: 50%; will-change: transform; }
+.r-item { flex-shrink: 0; width: 104px; height: 74px; background: #12182b; border: 1px solid #263152; border-bottom: 4px solid #64748b; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: 900; font-size: 13px; color: #fff; }
+.r-item.rare { border-bottom-color: #3b82f6; background: linear-gradient(180deg, #12182b, rgba(59,130,246,0.15)); }
+.r-item.epic { border-bottom-color: #a855f7; background: linear-gradient(180deg, #12182b, rgba(168,85,247,0.2)); }
+.r-item.gold { border-bottom-color: #fbbf24; background: linear-gradient(180deg, #12182b, rgba(245,158,11,0.25)); color: #fbbf24; }
+
 .ptr { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 20px solid #fff; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); filter: drop-shadow(0 0 8px #fff); }
 .bet-box { width: 100%; background: rgba(7, 9, 15, 0.7); padding: 10px; border-radius: 14px; margin-bottom: 12px; border: 1px solid #232d4b; }
 .bet-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -96,6 +107,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
     <div class="grid" id="grid"></div>
   </div>
   <div id="tab-case" style="display:none">
+        <div class="roulette-wrap" id="r-wrap">
+      <div class="r-pin"></div>
+      <div class="r-track" id="r-track"></div>
+    </div>
+
     <div class="case-card">
       <div style="display:flex;align-items:center"><div class="case-icon">📦</div><div><div style="font-weight:800;font-size:15px">Кейс Новичка</div><div style="font-size:12px;color:var(--muted)">Дроп: 1M — 25M</div></div></div>
       <button class="hbtn" style="padding:10px 14px" onclick="openCase('c1', 5000000)">5 000 000</button>
@@ -211,7 +227,66 @@ function copyRef() {
   if (tg?.showAlert) tg.showAlert('Реферальная ссылка скопирована!');
 }
 
+const CASE_POOLS = {
+  c1: new Array(1000000, 4000000, 10000000, 25000000),
+  c2: new Array(5000000, 15000000, 40000000, 100000000),
+  c3: new Array(20000000, 60000000, 150000000, 400000000)
+};
+
+function getRarity(val, pool) {
+  const idx = pool.indexOf(val);
+  if (idx === 3) return 'gold';
+  if (idx === 2) return 'epic';
+  if (idx === 1) return 'rare';
+  return '';
+}
+
 async function openCase(cid, price) {
+  if (busy) return;
+  const msg = document.getElementById('case-msg');
+  if (bal < price) { msg.innerText = '❌ Недостаточно валюты!'; msg.style.color = '#ef4444'; return; }
+  busy = true; msg.innerText = '📦 Открываем кейс...'; msg.style.color = '#fff';
+
+  const r = await fetch('/api/open_case', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: user.id, case_id: cid })
+  });
+  const d = await r.json();
+  if (d.error) { busy = false; msg.innerText = d.error; return; }
+
+  const wrap = document.getElementById('r-wrap');
+  const track = document.getElementById('r-track');
+  wrap.classList.add('show');
+
+  const pool = CASE_POOLS[cid];
+  const winIdx = 28;
+  let html = '';
+  for (let i = 0; i < 35; i++) {
+    const val = (i === winIdx) ? d.prize : pool[Math.floor(Math.random() * pool.length)];
+    const rar = getRarity(val, pool);
+    html += `<div class="r-item ${rar}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val/1000000)}M</div></div>`;
+  }
+
+  track.style.transition = 'none';
+  track.style.transform = 'translateX(0px)';
+  track.innerHTML = html;
+  void track.offsetWidth;
+
+  const itemStep = 112;
+  const randomShift = Math.floor(Math.random() * 50) - 25;
+  const targetX = -(winIdx * itemStep + 52 + randomShift);
+
+  track.style.transition = 'transform 4s cubic-bezier(0.1, 0.85, 0.2, 1)';
+  track.style.transform = `translateX(${targetX}px)`;
+
+  setTimeout(() => {
+    busy = false; bal = d.balance; upd(); draw();
+    msg.innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
+    msg.style.color = '#10b981';
+    if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  }, 4100);
+}
+
   if (busy) return;
   if (bal < price) { document.getElementById('case-msg').innerText = '❌ Недостаточно валюты!'; document.getElementById('case-msg').style.color = '#ef4444'; return; }
   busy = true;
@@ -316,21 +391,38 @@ async function spin() {
   const item = TARGETS.find(i => i.id === selId);
   if (busy || !item || bet > bal || item.val <= bet) return;
   busy = true; document.getElementById('btn').disabled = true; say('Крутим колесо...', '#fff');
-  const r = await fetch('/api/spin', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ user_id: user.id, bet, target: item.val })
-  });
-  const d = await r.json();
-  if (d.error) { busy = false; say(d.error, '#ef4444'); upd(); return; }
-  rot = rot - (rot % 360) + 1800 + (d.roll / 100) * 360;
-  document.getElementById('ptr').style.transform = `rotate(${rot}deg)`;
-  setTimeout(() => {
-    busy = false; bal = d.balance;
-    if (d.win) { say(`🎉 ПОБЕДА! +${item.label} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
-    else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
-    upd(); draw();
-  }, 3600);
+
+  const ptr = document.getElementById('ptr');
+  ptr.style.transition = 'none';
+  ptr.classList.add('spinning');
+
+  try {
+    const r = await fetch('/api/spin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: user.id, bet, target: item.val })
+    });
+    const d = await r.json();
+    if (d.error) { ptr.classList.remove('spinning'); busy = false; say(d.error, '#ef4444'); upd(); return; }
+
+    ptr.classList.remove('spinning');
+    ptr.style.transform = `rotate(${rot % 360}deg)`;
+    void ptr.offsetWidth;
+    ptr.style.transition = 'transform 3.2s cubic-bezier(0.12, 0.85, 0.22, 1)';
+
+    rot = (rot % 360) + 1800 + (d.roll / 100) * 360;
+    ptr.style.transform = `rotate(${rot}deg)`;
+
+    setTimeout(() => {
+      busy = false; bal = d.balance;
+      if (d.win) { say(`🎉 ПОБЕДА! +${item.label} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
+      else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
+      upd(); draw();
+    }, 3300);
+  } catch (e) {
+    ptr.classList.remove('spinning'); busy = false; say('Ошибка сети', '#ef4444'); upd();
+  }
 }
+
 syncUser(); upd(); draw();
 </script>
 </body>

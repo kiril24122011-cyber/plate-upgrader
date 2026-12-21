@@ -163,6 +163,38 @@ async def api_open_case(req: CaseReq):
     await add_bal(req.user_id, prize)
     upd = await get_user_data(req.user_id)
     return {"prize": prize, "balance": upd["balance"]}
+crash_games = {}
+
+class CrashStartReq(BaseModel):
+    user_id: int
+    bet: int
+
+@app.post("/api/crash_start")
+async def api_crash_start(req: CrashStartReq):
+    data = await get_user_data(req.user_id)
+    if req.bet < 1000000 or req.bet > data["balance"]:
+        return {"error": "Недостаточно валюты или ставка меньше 1M"}
+    await add_bal(req.user_id, -req.bet)
+    r = random.random()
+    # Честный генератор точки взрыва (с небольшим преимуществом дома ~5%)
+    crash_at = 1.00 if r < 0.05 else round(min(50.0, 0.95 / (1.0 - r)), 2)
+    crash_games[req.user_id] = {"bet": req.bet, "crash_at": crash_at}
+    upd = await get_user_data(req.user_id)
+    return {"ok": True, "crash_at": crash_at, "balance": upd["balance"]}
+
+class CrashCashoutReq(BaseModel):
+    user_id: int
+    mult: float
+
+@app.post("/api/crash_cashout")
+async def api_crash_cashout(req: CrashCashoutReq):
+    game = crash_games.pop(req.user_id, None)
+    if not game or req.mult > game["crash_at"] or req.mult < 1.01:
+        return {"error": "Не успели забрать!"}
+    win_amt = int(game["bet"] * req.mult)
+    await add_bal(req.user_id, win_amt)
+    upd = await get_user_data(req.user_id)
+    return {"ok": True, "win": win_amt, "balance": upd["balance"]}
 
 class WithdrawReq(BaseModel):
     user_id: int

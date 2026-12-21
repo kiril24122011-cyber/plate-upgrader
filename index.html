@@ -3,52 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Money Upgrader</title>
+<title>Neon Upgrader</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root { --bg: #090b10; --card: #121622; --card2: #1a2032; --accent: #3b82f6; --green: #10b981; --red: #ef4444; --text: #fff; --muted: #8b95a5; }
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-body { background: radial-gradient(circle at top, #151c30 0%, var(--bg) 70%); color: var(--text); padding: 12px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+:root { --bg: #07090f; --card: #101524; --card2: #182038; --accent: #3b82f6; --purple: #8b5cf6; --green: #10b981; --red: #ef4444; --gold: #f59e0b; --text: #fff; --muted: #94a3b8; }
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+body { background: radial-gradient(circle at 50% -10%, #1e2952 0%, var(--bg) 65%); color: var(--text); padding: 10px 12px 75px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
 .wrap { width: 100%; max-width: 460px; }
-.header { display: flex; justify-content: space-between; align-items: center; background: var(--card); border: 1px solid #232a3d; padding: 10px 12px; border-radius: 14px; margin-bottom: 12px; gap: 8px; }
-.usr { font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-bar { background: rgba(16, 21, 36, 0.8); border: 1px solid #232d4b; border-radius: 10px; padding: 6px 10px; margin-bottom: 10px; font-size: 11px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; }
+.live-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); flex-shrink: 0; }
+.header { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(145deg, #13192b, #0d111d); border: 1px solid #263152; padding: 10px 12px; border-radius: 16px; margin-bottom: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+.usr { font-weight: 800; font-size: 13px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bal-wrap { display: flex; align-items: center; gap: 6px; }
-.bal { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: var(--green); padding: 6px 10px; border-radius: 10px; font-weight: 800; font-size: 13px; }
-.hbtn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
-.hbtn.out { background: #252d42; }
-.arena { background: var(--card); border: 1px solid #232a3d; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; }
+.bal { background: linear-gradient(90deg, rgba(16,185,129,0.2), rgba(16,185,129,0.05)); border: 1px solid rgba(16,185,129,0.5); color: #34d399; padding: 6px 10px; border-radius: 10px; font-weight: 900; font-size: 13px; text-shadow: 0 0 10px rgba(16,185,129,0.4); }
+.hbtn { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; border: none; border-radius: 9px; padding: 7px 11px; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 0 2px 10px rgba(59,130,246,0.4); }
+.hbtn.out { background: #1e263d; box-shadow: none; border: 1px solid #2e3a5c; }
+.arena { background: linear-gradient(180deg, #121829 0%, #0d111e 100%); border: 1px solid #263152; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
 .slots { display: flex; width: 100%; gap: 10px; margin-bottom: 14px; }
-.slot { flex: 1; background: var(--bg); border: 1px solid #252d42; border-radius: 14px; padding: 12px 8px; text-align: center; min-height: 85px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
-.lbl { font-size: 10px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; }
-.money-val { font-size: 16px; font-weight: 800; color: var(--green); }
-.wheel-wrap { position: relative; width: 185px; height: 185px; margin: 8px 0 16px; display: flex; justify-content: center; align-items: center; }
-.wheel { width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(var(--green) 0deg, #1d2438 0deg); display: flex; justify-content: center; align-items: center; }
-.inner { width: 142px; height: 142px; background: var(--card); border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 2px solid #232a3d; }
-.pct { font-size: 28px; font-weight: 900; }
+.slot { flex: 1; background: rgba(7, 9, 15, 0.7); border: 1px solid #253050; border-radius: 14px; padding: 12px 8px; text-align: center; min-height: 82px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.lbl { font-size: 10px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.money-val { font-size: 16px; font-weight: 900; color: #34d399; text-shadow: 0 0 12px rgba(16,185,129,0.35); }
+.wheel-wrap { position: relative; width: 190px; height: 190px; margin: 6px 0 16px; display: flex; justify-content: center; align-items: center; }
+.wheel { width: 100%; height: 100%; border-radius: 50%; background: conic-gradient(var(--green) 0deg, #1b2238 0deg); display: flex; justify-content: center; align-items: center; box-shadow: 0 0 25px rgba(16,185,129,0.25); }
+.inner { width: 146px; height: 146px; background: #0e1320; border-radius: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 2px solid #283457; box-shadow: inset 0 0 15px rgba(0,0,0,0.8); }
+.pct { font-size: 29px; font-weight: 900; background: linear-gradient(180deg, #fff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .ptr-box { position: absolute; inset: 0; transition: transform 3.5s cubic-bezier(0.15, 0.85, 0.25, 1); pointer-events: none; }
-.ptr { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 20px solid #fff; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); }
-.bet-box { width: 100%; background: var(--bg); padding: 10px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #232a3d; }
+.ptr { width: 0; height: 0; border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 20px solid #fff; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); filter: drop-shadow(0 0 8px #fff); }
+.bet-box { width: 100%; background: rgba(7, 9, 15, 0.7); padding: 10px; border-radius: 14px; margin-bottom: 12px; border: 1px solid #232d4b; }
 .bet-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 .quick-bets { display: flex; gap: 6px; margin-top: 8px; }
-.qbtn { flex: 1; background: var(--card2); border: 1px solid #2c354d; color: #fff; padding: 6px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
-.btn { width: 100%; padding: 14px; border: none; border-radius: 12px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
-.btn:disabled { background: #1e2538; color: var(--muted); cursor: not-allowed; }
-.msg { margin-top: 10px; font-size: 14px; font-weight: 700; min-height: 20px; text-align: center; }
-.sec-title { font-size: 13px; font-weight: 700; color: var(--muted); margin: 8px 0; }
+.qbtn { flex: 1; background: var(--card2); border: 1px solid #2e3b61; color: #fff; padding: 7px 4px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; }
+.btn { width: 100%; padding: 14px; border: none; border-radius: 14px; background: linear-gradient(135deg, #3b82f6, #6366f1); color: #fff; font-size: 15px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 18px rgba(59,130,246,0.45); text-transform: uppercase; letter-spacing: 0.5px; }
+.btn:disabled { background: #1a2136; color: #526080; box-shadow: none; cursor: not-allowed; }
+.msg { margin-top: 10px; font-size: 14px; font-weight: 800; min-height: 20px; text-align: center; }
 .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.card { background: var(--card); border: 2px solid #232a3d; border-radius: 12px; padding: 14px 8px; text-align: center; cursor: pointer; }
-.card.sel { border-color: var(--accent); background: var(--card2); }
-.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); justify-content: center; align-items: center; padding: 16px; z-index: 50; }
+.card { background: linear-gradient(145deg, #13192b, #0e1320); border: 2px solid #222c4a; border-radius: 14px; padding: 14px 8px; text-align: center; cursor: pointer; transition: 0.15s; }
+.card.sel { border-color: #60a5fa; background: #19233d; box-shadow: 0 0 15px rgba(59,130,246,0.3); transform: translateY(-2px); }
+.case-card { background: linear-gradient(145deg, #171e36, #0f1424); border: 1px solid #2d3a63; border-radius: 16px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+.case-icon { font-size: 32px; margin-right: 12px; }
+.ref-card { background: linear-gradient(145deg, #151c33, #0e1320); border: 1px solid #2b3861; border-radius: 18px; padding: 16px; text-align: center; }
+.ref-stats { display: flex; gap: 10px; margin: 14px 0; }
+.r-stat { flex: 1; background: rgba(7,9,15,0.6); border: 1px solid #222c4a; padding: 10px; border-radius: 12px; }
+.nav { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(11, 15, 26, 0.95); backdrop-filter: blur(10px); border-top: 1px solid #222c4a; display: flex; justify-content: center; padding: 8px 12px; z-index: 40; }
+.nav-in { width: 100%; max-width: 460px; display: flex; gap: 8px; }
+.nbtn { flex: 1; background: transparent; border: none; color: var(--muted); padding: 8px; border-radius: 12px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.nbtn.active { background: rgba(59,130,246,0.15); color: #60a5fa; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); justify-content: center; align-items: center; padding: 16px; z-index: 50; }
 .modal.open { display: flex; }
-.m-box { background: var(--card); border: 1px solid #2c354d; border-radius: 16px; padding: 16px; width: 100%; max-width: 380px; }
+.m-box { background: #121829; border: 1px solid #2e3b61; border-radius: 18px; padding: 16px; width: 100%; max-width: 380px; }
 .m-title { font-size: 16px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; }
-.pack { display: flex; justify-content: space-between; align-items: center; background: var(--bg); border: 1px solid #252d42; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; }
-.inp { width: 100%; background: var(--bg); border: 1px solid #2c354d; color: #fff; padding: 10px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
+.pack { display: flex; justify-content: space-between; align-items: center; background: #090c14; border: 1px solid #232d4b; padding: 11px 12px; border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+.inp { width: 100%; background: #090c14; border: 1px solid #2c385c; color: #fff; padding: 11px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="live-bar"><div class="live-dot"></div><span id="live-txt">🔥 Игрок Maxim выиграл 60 000 000!</span></div>
   <div class="header">
     <div class="usr" id="usr">👤 Игрок</div>
     <div class="bal-wrap">
@@ -57,35 +68,70 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
       <button class="hbtn out" onclick="openM('out-m')">Вывод</button>
     </div>
   </div>
-  <div class="arena">
-    <div class="slots">
-      <div class="slot"><div class="lbl">Ваша ставка</div><div class="money-val" id="s1-val">3 000 000</div></div>
-      <div class="slot" id="s2"><div class="lbl">Цель выигрыша</div><div style="font-size:12px;color:#64748b">Выберите ниже</div></div>
-    </div>
-    <div class="wheel-wrap">
-      <div class="ptr-box" id="ptr"><div class="ptr"></div></div>
-      <div class="wheel" id="whl"><div class="inner"><div class="pct" id="pct">0.00%</div><div style="font-size:11px;color:var(--muted)">Шанс победы</div></div></div>
-    </div>
-    <div class="bet-box">
-      <div class="bet-top"><span>Размер ставки:</span><span id="bet-lbl" style="color:#fff;font-weight:700">3 000 000</span></div>
-      <input type="range" id="bet-range" min="1000000" max="100000000" step="1000000" value="3000000" oninput="onSlide(this.value)">
-      <div class="quick-bets">
-        <button class="qbtn" onclick="setBet(1000000)">1M</button>
-        <button class="qbtn" onclick="setBet(5000000)">5M</button>
-        <button class="qbtn" onclick="setBet(15000000)">15M</button>
-        <button class="qbtn" onclick="setBet(30000000)">30M</button>
-        <button class="qbtn" onclick="setBet(bal)">MAX</button>
+  <div id="tab-upg">
+    <div class="arena">
+      <div class="slots">
+        <div class="slot"><div class="lbl">Ставка</div><div class="money-val" id="s1-val">3 000 000</div></div>
+        <div class="slot" id="s2"><div class="lbl">Цель</div><div style="font-size:12px;color:#64748b">Выберите ниже</div></div>
       </div>
+      <div class="wheel-wrap">
+        <div class="ptr-box" id="ptr"><div class="ptr"></div></div>
+        <div class="wheel" id="whl"><div class="inner"><div class="pct" id="pct">0.00%</div><div style="font-size:11px;color:var(--muted)">Шанс</div></div></div>
+      </div>
+      <div class="bet-box">
+        <div class="bet-top"><span>Размер ставки:</span><span id="bet-lbl" style="color:#fff;font-weight:800">3 000 000</span></div>
+        <input type="range" id="bet-range" min="1000000" max="100000000" step="1000000" value="3000000" oninput="onSlide(this.value)">
+        <div class="quick-bets">
+          <button class="qbtn" onclick="setBet(1000000)">1M</button>
+          <button class="qbtn" onclick="setBet(5000000)">5M</button>
+          <button class="qbtn" onclick="setBet(15000000)">15M</button>
+          <button class="qbtn" onclick="setBet(30000000)">30M</button>
+          <button class="qbtn" onclick="setBet(bal)">MAX</button>
+        </div>
+      </div>
+      <button class="btn" id="btn" disabled onclick="spin()">Выберите цель</button>
+      <div class="msg" id="msg"></div>
     </div>
-    <button class="btn" id="btn" disabled onclick="spin()">Выберите цель</button>
-    <div class="msg" id="msg"></div>
+    <div style="font-size:12px;font-weight:800;color:var(--muted);margin-bottom:8px;text-transform:uppercase">Цель выигрыша:</div>
+    <div class="grid" id="grid"></div>
   </div>
-  <div class="sec-title">Выберите сумму выигрыша:</div>
-  <div class="grid" id="grid"></div>
+  <div id="tab-case" style="display:none">
+    <div class="case-card">
+      <div style="display:flex;align-items:center"><div class="case-icon">📦</div><div><div style="font-weight:800;font-size:15px">Кейс Новичка</div><div style="font-size:12px;color:var(--muted)">Дроп: 1M — 25M</div></div></div>
+      <button class="hbtn" style="padding:10px 14px" onclick="openCase('c1', 5000000)">5 000 000</button>
+    </div>
+    <div class="case-card" style="border-color:rgba(139,92,246,0.5)">
+      <div style="display:flex;align-items:center"><div class="case-icon">💼</div><div><div style="font-weight:800;font-size:15px;color:#c084fc">Кейс Блатных</div><div style="font-size:12px;color:var(--muted)">Дроп: 5M — 100M</div></div></div>
+      <button class="hbtn" style="padding:10px 14px;background:var(--purple)" onclick="openCase('c2', 20000000)">20 000 000</button>
+    </div>
+    <div class="case-card" style="border-color:rgba(245,158,11,0.5)">
+      <div style="display:flex;align-items:center"><div class="case-icon">👑</div><div><div style="font-weight:800;font-size:15px;color:#fbbf24">Кейс Миллиардера</div><div style="font-size:12px;color:var(--muted)">Дроп: 20M — 400M</div></div></div>
+      <button class="hbtn" style="padding:10px 14px;background:var(--gold);color:#000" onclick="openCase('c3', 75000000)">75 000 000</button>
+    </div>
+    <div class="msg" id="case-msg"></div>
+  </div>
+  <div id="tab-ref" style="display:none">
+    <div class="ref-card">
+      <div style="font-size:34px;margin-bottom:6px">🤝</div>
+      <div style="font-size:18px;font-weight:900;margin-bottom:6px">Зови друзей — получай 10%</div>
+      <div style="font-size:12px;color:var(--muted)">С каждого депозита друга вам капает 10% на баланс!</div>
+      <div class="ref-stats">
+        <div class="r-stat"><div style="font-size:11px;color:var(--muted)">Друзей</div><div style="font-size:18px;font-weight:900;margin-top:4px" id="ref-cnt">0</div></div>
+        <div class="r-stat"><div style="font-size:11px;color:var(--muted)">Заработано</div><div style="font-size:18px;font-weight:900;color:var(--green);margin-top:4px" id="ref-earn">0</div></div>
+      </div>
+      <input class="inp" id="ref-inp" readonly style="text-align:center;font-size:12px;color:#60a5fa">
+      <button class="btn" onclick="copyRef()">Скопировать ссылку</button>
+    </div>
+  </div>
 </div>
+<div class="nav"><div class="nav-in">
+  <button class="nbtn active" id="nb-upg" onclick="swTab('upg')"><span>🎯</span><span>Апгрейд</span></button>
+  <button class="nbtn" id="nb-case" onclick="swTab('case')"><span>📦</span><span>Кейсы</span></button>
+  <button class="nbtn" id="nb-ref" onclick="swTab('ref')"><span>🤝</span><span>Друзья</span></button>
+</div></div>
 <div class="modal" id="dep-m">
   <div class="m-box">
-    <div class="m-title"><span>⚡ Пополнение баланса</span><span style="cursor:pointer" onclick="closeM('dep-m')">✕</span></div>
+    <div class="m-title"><span>⚡ Пополнение</span><span style="cursor:pointer" onclick="closeM('dep-m')">✕</span></div>
     <div style="display:flex;gap:6px;margin-bottom:10px">
       <button class="qbtn" id="dt-star" style="background:var(--accent)" onclick="swDep('star')">⭐ Звёзды (1⭐=5M)</button>
       <button class="qbtn" id="dt-rbx" onclick="swDep('rbx')">🎮 Из Roblox</button>
@@ -97,21 +143,21 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
       <div class="pack" onclick="buyPack('p4')"><span>💰 500 000 000</span><span style="color:#fbbf24;font-weight:800">100 ⭐</span></div>
     </div>
     <div id="dep-rbx-box" style="display:none">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Переведите от <b style="color:#fff">10 000 000</b> на ник <b id="adm-rbx" style="color:#fff">...</b> (комиссия 10%):</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Переведите от <b style="color:#fff">10 000 000</b> на ник <b id="adm-rbx" style="color:#fff">...</b> (-10%):</div>
       <input class="inp" id="dep-nick" placeholder="Ваш ник в Roblox">
-      <input class="inp" id="dep-sum" type="number" placeholder="Сумма перевода (от 10000000)" oninput="calcFee(this.value)">
-      <div id="fee-info" style="font-size:12px;color:var(--green);margin-bottom:10px;font-weight:700">К зачислению (-10%): 0</div>
-      <button class="btn" onclick="sendRbxDep()">Я перевёл (отправить заявку)</button>
+      <input class="inp" id="dep-sum" type="number" placeholder="Сумма (от 10000000)" oninput="calcFee(this.value)">
+      <div id="fee-info" style="font-size:12px;color:var(--green);margin-bottom:10px;font-weight:700">К зачислению: 0</div>
+      <button class="btn" onclick="sendRbxDep()">Я перевёл</button>
     </div>
   </div>
 </div>
 <div class="modal" id="out-m">
   <div class="m-box">
     <div class="m-title"><span>📤 Вывод в Roblox</span><span style="cursor:pointer" onclick="closeM('out-m')">✕</span></div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Минимум для вывода: 30 000 000</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Минимум: 30 000 000</div>
     <input class="inp" id="rbx-nick" placeholder="Ваш ник в Roblox">
     <input class="inp" id="out-sum" type="number" placeholder="Сумма вывода (от 30000000)">
-    <button class="btn" onclick="sendOut()">Отправить заявку</button>
+    <button class="btn" onclick="sendOut()">Вывести</button>
   </div>
 </div>
 <script>
@@ -127,16 +173,65 @@ const TARGETS = [
   { id: 'm5', val: 250000000, label: '250 000 000' },
   { id: 'm6', val: 500000000, label: '500 000 000' }
 ];
+const FAKES = [
+  '🔥 Alex выбил 120 000 000 в Апгрейдере!',
+  '📦 Dima открыл Кейс Блатных и забрал 40 000 000!',
+  '⚡ Kirill апгрейднул 15M до 60 000 000!',
+  '👑 Vlad выбил 150 000 000 из Кейса Миллиардера!'
+];
+let fIdx = 0;
+setInterval(() => { fIdx = (fIdx + 1) % FAKES.length; document.getElementById('live-txt').innerText = FAKES[fIdx]; }, 4500);
+
 let bal = 0, bet = 3000000, selId = null, busy = false, rot = 0;
 const fmt = n => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
 async function syncUser() {
   if (!user.id) return;
   const r = await fetch(`/api/user/${user.id}`);
   const d = await r.json();
   bal = d.balance;
   if (d.rbx_nick) document.getElementById('adm-rbx').innerText = d.rbx_nick;
+  if (d.ref_link) document.getElementById('ref-inp').value = d.ref_link;
+  document.getElementById('ref-cnt').innerText = d.refs_count || 0;
+  document.getElementById('ref-earn').innerText = fmt(d.ref_earned || 0);
   upd(); draw();
 }
+
+function swTab(t) {
+  if (busy) return;
+  ['upg', 'case', 'ref'].forEach(k => {
+    document.getElementById('tab-' + k).style.display = k === t ? 'block' : 'none';
+    document.getElementById('nb-' + k).className = k === t ? 'nbtn active' : 'nbtn';
+  });
+}
+
+function copyRef() {
+  const inp = document.getElementById('ref-inp');
+  inp.select(); navigator.clipboard.writeText(inp.value);
+  if (tg?.showAlert) tg.showAlert('Реферальная ссылка скопирована!');
+}
+
+async function openCase(cid, price) {
+  if (busy) return;
+  if (bal < price) { document.getElementById('case-msg').innerText = '❌ Недостаточно валюты!'; document.getElementById('case-msg').style.color = '#ef4444'; return; }
+  busy = true;
+  document.getElementById('case-msg').innerText = '📦 Открываем кейс...';
+  document.getElementById('case-msg').style.color = '#fff';
+  const r = await fetch('/api/open_case', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: user.id, case_id: cid })
+  });
+  const d = await r.json();
+  setTimeout(() => {
+    busy = false;
+    if (d.error) { document.getElementById('case-msg').innerText = d.error; return; }
+    bal = d.balance; upd(); draw();
+    document.getElementById('case-msg').innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
+    document.getElementById('case-msg').style.color = '#10b981';
+    if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+  }, 1200);
+}
+
 function openM(id) { if (!busy) document.getElementById(id).classList.add('open'); }
 function closeM(id) { document.getElementById(id).classList.remove('open'); }
 function swDep(t) {
@@ -204,17 +299,17 @@ function upd() {
   const item = TARGETS.find(i => i.id === selId);
   if (!item) {
     s2.innerHTML = `<div class="lbl">Цель выигрыша</div><div style="font-size:12px;color:#64748b">Выберите ниже</div>`;
-    document.getElementById('whl').style.background = 'conic-gradient(#10b981 0deg, #1d2438 0deg)';
+    document.getElementById('whl').style.background = 'conic-gradient(#10b981 0deg, #1b2238 0deg)';
     document.getElementById('pct').innerText = '0.00%'; btn.disabled = true; btn.innerText = 'Выберите цель'; return;
   }
   s2.innerHTML = `<div class="lbl">Цель выигрыша</div><div class="money-val">${item.label}</div>`;
   if (bet > bal || bal < 1000000) { btn.disabled = true; btn.innerText = 'Недостаточно валюты'; return; }
   if (item.val <= bet) {
-    document.getElementById('whl').style.background = 'conic-gradient(#10b981 0deg, #1d2438 0deg)';
+    document.getElementById('whl').style.background = 'conic-gradient(#10b981 0deg, #1b2238 0deg)';
     document.getElementById('pct').innerText = '0.00%'; btn.disabled = true; btn.innerText = 'Цель должна быть больше ставки'; return;
   }
   let ch = Math.min(80, Math.max(1, (bet / item.val) * 95));
-  document.getElementById('whl').style.background = `conic-gradient(#10b981 ${(ch/100)*360}deg, #1d2438 0deg)`;
+  document.getElementById('whl').style.background = `conic-gradient(#10b981 ${(ch/100)*360}deg, #1b2238 0deg)`;
   document.getElementById('pct').innerText = ch.toFixed(2) + '%'; btn.disabled = false; btn.innerText = 'КРУТИТЬ АПГРЕЙД';
 }
 async function spin() {

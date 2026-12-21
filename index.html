@@ -121,15 +121,15 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
     </div>
 
     <div class="case-card">
-      <div style="display:flex;align-items:center"><div class="case-icon">📦</div><div><div style="font-weight:800;font-size:15px">Кейс Новичка</div><div style="font-size:12px;color:var(--muted)">Дроп: 1M — 25M</div></div></div>
+      <div style="display:flex;align-items:center"><div class="case-icon">📦</div><div><div style="font-weight:800;font-size:15px">Кейс Новичка</div><div style="font-size:12px;color:var(--muted)">Дроп: 1M — 12M</div></div></div>
       <button class="hbtn" style="padding:10px 14px" onclick="openCase('c1', 5000000)">5 000 000</button>
     </div>
     <div class="case-card" style="border-color:rgba(139,92,246,0.5)">
-      <div style="display:flex;align-items:center"><div class="case-icon">💼</div><div><div style="font-weight:800;font-size:15px;color:#c084fc">Кейс Блатных</div><div style="font-size:12px;color:var(--muted)">Дроп: 5M — 100M</div></div></div>
+      <div style="display:flex;align-items:center"><div class="case-icon">💼</div><div><div style="font-weight:800;font-size:15px;color:#c084fc">Кейс Блатных</div><div style="font-size:12px;color:var(--muted)">Дроп: 7M — 45M</div></div></div>
       <button class="hbtn" style="padding:10px 14px;background:var(--purple)" onclick="openCase('c2', 20000000)">20 000 000</button>
     </div>
     <div class="case-card" style="border-color:rgba(245,158,11,0.5)">
-      <div style="display:flex;align-items:center"><div class="case-icon">👑</div><div><div style="font-weight:800;font-size:15px;color:#fbbf24">Кейс Миллиардера</div><div style="font-size:12px;color:var(--muted)">Дроп: 20M — 400M</div></div></div>
+      <div style="display:flex;align-items:center"><div class="case-icon">👑</div><div><div style="font-weight:800;font-size:15px;color:#fbbf24">Кейс Миллиардера</div><div style="font-size:12px;color:var(--muted)">Дроп: 30M — 250M</div></div></div>
       <button class="hbtn" style="padding:10px 14px;background:var(--gold);color:#000" onclick="openCase('c3', 75000000)">75 000 000</button>
     </div>
     <div class="msg" id="case-msg"></div>
@@ -225,9 +225,9 @@ const TARGETS = new Array(
 );
 
 const CASE_POOLS = {
-  c1: new Array(1000000, 4000000, 10000000, 25000000),
-  c2: new Array(5000000, 15000000, 40000000, 100000000),
-  c3: new Array(20000000, 60000000, 150000000, 400000000)
+  c1: new Array(1000000, 2500000, 6000000, 12000000),
+  c2: new Array(7000000, 14000000, 28000000, 45000000),
+  c3: new Array(30000000, 55000000, 110000000, 250000000)
 };
 
 const FAKES = new Array(

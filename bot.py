@@ -1,4 +1,4 @@
-import asyncio, random, os, aiosqlite
+import asyncio, random, os, asyncpg
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -7,14 +7,17 @@ from aiogram import Bot, Dispatcher, F, types
 from aiogram.filters import CommandStart
 from aiogram.types import LabeledPrice, PreCheckoutQuery, WebAppInfo, InlineKeyboardMarkup, InlineKeyboardButton
 
-BOT_TOKEN = "9135048031:AAE4CPrA0OINwboxbBiOTRQgMFffCxv5D2I"
-ADMIN_ID = 5916757244  # ВСТАВЬТЕ СЮДА ВАШ TELEGRAM ID
-WEBAPP_URL = "https://plate-upgrader.onrender.com"
-ROBLOX_NICK = "GHJKL246T678"  # ВПИШИТЕ СЮДА СВОЙ НИК В ROBLOX
+BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_ВАШ_ТОКЕН"
+BOT_USERNAME = "ВАШ_БОТ_БЕЗ_СОБАЧКИ_bot"
+ADMIN_ID = 5916757244
+WEBAPP_URL = "https://onrender.com"
+ROBLOX_NICK = "GHJKL246T678"
+DATABASE_URL = "ВСТАВЬТЕ_СЮДА_ССЫЛКУ_POSTGRESQL_ИЗ_NEON"
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 app = FastAPI()
+pool = None
 
 PACKAGES = {
     "p1": {"amount": 50000000, "stars": 10, "title": "50 000 000 валюты"},
@@ -23,24 +26,47 @@ PACKAGES = {
     "p4": {"amount": 500000000, "stars": 100, "title": "500 000 000 валюты"},
 }
 
-async def init_db():
-    async with aiosqlite.connect("game.db") as db:
-        await db.execute("CREATE TABLE IF NOT EXISTS users (user_id INTEGER PRIMARY KEY, balance INTEGER DEFAULT 0)")
-        await db.commit()
+CASES = {
+    "c1": {"name": "Кейс Новичка", "price": 5000000, "drops": [(1000000, 45), (4000000, 30), (10000000, 18), (25000000, 7)]},
+    "c2": {"name": "Кейс Блатных", "price": 20000000, "drops": [(5000000, 45), (15000000, 30), (40000000, 18), (100000000, 7)]},
+    "c3": {"name": "Кейс Миллиардера", "price": 75000000, "drops": [(20000000, 45), (60000000, 30), (150000000, 18), (400000000, 7)]},
+}
 
-async def get_bal(user_id: int) -> int:
-    async with aiosqlite.connect("game.db") as db:
-        await db.execute("INSERT OR IGNORE INTO users (user_id, balance) VALUES (?, 0)", (user_id,))
-        await db.commit()
-        async with db.execute("SELECT balance FROM users WHERE user_id = ?", (user_id,)) as cur:
-            row = await cur.fetchone()
-            return row[0] if row else 0
+async def init_db():
+    global pool
+    pool = await asyncpg.create_pool(DATABASE_URL)
+    async with pool.acquire() as conn:
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                user_id BIGINT PRIMARY KEY,
+                balance BIGINT DEFAULT 0,
+                referrer_id BIGINT DEFAULT NULL,
+                ref_earned BIGINT DEFAULT 0
+            )
+        """)
+
+async def get_user_data(user_id: int):
+    async with pool.acquire() as conn:
+        await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING", user_id)
+        row = await conn.fetchrow("SELECT balance, ref_earned FROM users WHERE user_id = $1", user_id)
+        refs = await conn.fetchval("SELECT COUNT(*) FROM users WHERE referrer_id = $1", user_id)
+        return {"balance": row["balance"], "ref_earned": row["ref_earned"], "refs_count": refs}
 
 async def add_bal(user_id: int, delta: int):
-    async with aiosqlite.connect("game.db") as db:
-        await db.execute("INSERT OR IGNORE INTO users (user_id, balance) VALUES (?, 0)", (user_id,))
-        await db.execute("UPDATE users SET balance = balance + ? WHERE user_id = ?", (delta, user_id))
-        await db.commit()
+    async with pool.acquire() as conn:
+        await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING", user_id)
+        await conn.execute("UPDATE users SET balance = balance + $1 WHERE user_id = $2", delta, user_id)
+
+async def reward_referrer(user_id: int, deposit_amount: int):
+    async with pool.acquire() as conn:
+        ref_id = await conn.fetchval("SELECT referrer_id FROM users WHERE user_id = $1", user_id)
+        if ref_id:
+            bonus = int(deposit_amount * 0.10)
+            await conn.execute("UPDATE users SET balance = balance + $1, ref_earned = ref_earned + $1 WHERE user_id = $2", bonus, ref_id)
+            try:
+                await bot.send_message(ref_id, f"🤝 Ваш реферал пополнил баланс! Вам начислено <b>+{bonus:,}</b> (10%).".replace(",", " "), parse_mode="HTML")
+            except Exception:
+                pass
 
 @app.get("/", response_class=HTMLResponse)
 async def serve_app():
@@ -49,8 +75,10 @@ async def serve_app():
 
 @app.get("/api/user/{user_id}")
 async def api_user(user_id: int):
-    return {"balance": await get_bal(user_id), "rbx_nick": ROBLOX_NICK}
-
+    data = await get_user_data(user_id)
+    data["rbx_nick"] = ROBLOX_NICK
+    data["ref_link"] = f"https://t.me{BOT_USERNAME}?start=ref_{user_id}"
+    return data
 class InvoiceReq(BaseModel):
     user_id: int
     pack_id: str
@@ -62,7 +90,7 @@ async def api_invoice(req: InvoiceReq):
         return {"error": "Invalid pack"}
     link = await bot.create_invoice_link(
         title=pack["title"],
-        description=f"Пополнение баланса в апгрейдере на {pack['title']}",
+        description=f"Пополнение баланса на {pack['title']}",
         payload=f"{req.user_id}:{req.pack_id}",
         provider_token="",
         currency="XTR",
@@ -104,16 +132,37 @@ class SpinReq(BaseModel):
 
 @app.post("/api/spin")
 async def api_spin(req: SpinReq):
-    bal = await get_bal(req.user_id)
-    if req.bet < 1000000 or req.bet > bal or req.target <= req.bet:
-        return {"error": "Ошибка ставки (минимум 1 000 000) или баланса"}
+    data = await get_user_data(req.user_id)
+    if req.bet < 1000000 or req.bet > data["balance"] or req.target <= req.bet:
+        return {"error": "Ошибка ставки или баланса"}
     chance = min(80.0, max(1.0, (req.bet / req.target) * 95.0))
     roll = random.uniform(0, 100)
     win = roll <= chance
     await add_bal(req.user_id, -req.bet)
     if win:
         await add_bal(req.user_id, req.target)
-    return {"win": win, "roll": roll, "chance": chance, "balance": await get_bal(req.user_id)}
+    upd = await get_user_data(req.user_id)
+    return {"win": win, "roll": roll, "balance": upd["balance"]}
+
+class CaseReq(BaseModel):
+    user_id: int
+    case_id: str
+
+@app.post("/api/open_case")
+async def api_open_case(req: CaseReq):
+    case = CASES.get(req.case_id)
+    if not case:
+        return {"error": "Кейс не найден"}
+    data = await get_user_data(req.user_id)
+    if data["balance"] < case["price"]:
+        return {"error": "Недостаточно валюты"}
+    await add_bal(req.user_id, -case["price"])
+    amounts = [d[0] for d in case["drops"]]
+    weights = [d[1] for d in case["drops"]]
+    prize = random.choices(amounts, weights=weights, k=1)[0]
+    await add_bal(req.user_id, prize)
+    upd = await get_user_data(req.user_id)
+    return {"prize": prize, "balance": upd["balance"]}
 
 class WithdrawReq(BaseModel):
     user_id: int
@@ -123,8 +172,8 @@ class WithdrawReq(BaseModel):
 
 @app.post("/api/withdraw")
 async def api_withdraw(req: WithdrawReq):
-    bal = await get_bal(req.user_id)
-    if req.amount < 30000000 or req.amount > bal:
+    data = await get_user_data(req.user_id)
+    if req.amount < 30000000 or req.amount > data["balance"]:
         return {"error": "Минимум 30 000 000 и не больше баланса"}
     await add_bal(req.user_id, -req.amount)
     await bot.send_message(
@@ -135,21 +184,23 @@ async def api_withdraw(req: WithdrawReq):
         f"💰 Сумма: <b>{req.amount:,}</b>".replace(",", " "),
         parse_mode="HTML"
     )
-    return {"ok": True, "balance": await get_bal(req.user_id)}
+    upd = await get_user_data(req.user_id)
+    return {"ok": True, "balance": upd["balance"]}
 
 @dp.callback_query(F.data.startswith("ok:"))
 async def approve_dep(call: types.CallbackQuery):
     _, uid_s, amt_s = call.data.split(":")
     uid, amt = int(uid_s), int(amt_s)
     await add_bal(uid, amt)
+    await reward_referrer(uid, amt)
     await call.message.edit_text(text=call.message.text + "\n\n✅ <b>ОДОБРЕНО И НАЧИСЛЕНО</b>", parse_mode="HTML")
-    await bot.send_message(uid, f"✅ Ваш перевод из Roblox подтверждён! С учётом комиссии 10% зачислено <b>{amt:,}</b> валюты.".replace(",", " "), parse_mode="HTML")
+    await bot.send_message(uid, f"✅ Ваш перевод из Roblox подтверждён! Зачислено <b>{amt:,}</b> валюты.".replace(",", " "), parse_mode="HTML")
 
 @dp.callback_query(F.data.startswith("no:"))
 async def reject_dep(call: types.CallbackQuery):
     uid = int(call.data.split(":")[1])
     await call.message.edit_text(text=call.message.text + "\n\n❌ <b>ОТКЛОНЕНО</b>", parse_mode="HTML")
-    await bot.send_message(uid, "❌ Ваша заявка на пополнение из Roblox отклонена (перевод не найден).")
+    await bot.send_message(uid, "❌ Ваша заявка на пополнение из Roblox отклонена.")
 
 @dp.pre_checkout_query()
 async def pre_checkout(query: PreCheckoutQuery):
@@ -159,9 +210,11 @@ async def pre_checkout(query: PreCheckoutQuery):
 async def on_paid(message: types.Message):
     payload = message.successful_payment.invoice_payload
     user_id_str, pack_id = payload.split(":")
+    uid = int(user_id_str)
     pack = PACKAGES.get(pack_id)
     if pack:
-        await add_bal(int(user_id_str), pack["amount"])
+        await add_bal(uid, pack["amount"])
+        await reward_referrer(uid, pack["amount"])
         await message.answer(f"✅ Оплата прошла! На ваш баланс зачислено <b>{pack['title']}</b>.", parse_mode="HTML")
 
 @dp.message(F.text.startswith("/give"))
@@ -175,20 +228,39 @@ async def cmd_give(message: types.Message):
         elif len(parts) == 3:
             target_id, amount = int(parts[1]), int(parts[2])
         else:
-            await message.answer("Формат:\n<code>/give 100000000</code> — себе\n<code>/give ID_ИГРОКА 50000000</code> — игроку", parse_mode="HTML")
+            await message.answer("Формат: <code>/give 100000000</code> или <code>/give ID СУММА</code>", parse_mode="HTML")
             return
         await add_bal(target_id, amount)
-        new_bal = await get_bal(target_id)
-        await message.answer(f"✅ Начислено <b>{amount:,}</b> игроку <code>{target_id}</code>.\nНовый баланс: <b>{new_bal:,}</b>".replace(",", " "), parse_mode="HTML")
+        upd = await get_user_data(target_id)
+        await message.answer(f"✅ Начислено <b>{amount:,}</b> игроку <code>{target_id}</code>.\nБаланс: <b>{upd['balance']:,}</b>".replace(",", " "), parse_mode="HTML")
     except ValueError:
-        await message.answer("❌ Сумма и ID должны быть числами без пробелов.")
+        await message.answer("❌ Введите числа без пробелов.")
 
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message):
+    uid = message.from_user.id
+    args = message.text.split()
+    async with pool.acquire() as conn:
+        exists = await conn.fetchval("SELECT 1 FROM users WHERE user_id = $1", uid)
+        if not exists:
+            ref_id = None
+            if len(args) > 1 and args[1].startswith("ref_"):
+                try:
+                    cand = int(args[1].replace("ref_", ""))
+                    if cand != uid:
+                        ref_id = cand
+                except ValueError:
+                    pass
+            await conn.execute("INSERT INTO users (user_id, balance, referrer_id) VALUES ($1, 0, $2)", uid, ref_id)
+            if ref_id:
+                try:
+                    await bot.send_message(ref_id, "🎉 По вашей ссылке зарегистрировался новый друг! Вы будете получать 10% от всех его пополнений.")
+                except Exception:
+                    pass
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text="🚀 Открыть Апгрейдер", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
-    await message.answer("Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nНажмите кнопку ниже, чтобы играть:", reply_markup=kb)
+    await message.answer("🔥 Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nЖми кнопку ниже, чтобы крутить апгрейды и открывать кейсы:", reply_markup=kb)
 
 async def main():
     await init_db()

@@ -77,7 +77,7 @@ async def serve_app():
 async def api_user(user_id: int):
     data = await get_user_data(user_id)
     data["rbx_nick"] = ROBLOX_NICK
-    data["ref_link"] = f"https://t.me{BOT_USERNAME}?start=ref_{user_id}"
+    data["ref_link"] = f"https://t.me/{BOT_USERNAME}?start=ref_{user_id}"
     return data
 class InvoiceReq(BaseModel):
     user_id: int

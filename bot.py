@@ -39,7 +39,7 @@ async def init_db():
         await conn.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 user_id BIGINT PRIMARY KEY,
-                balance BIGINT DEFAULT 0,
+                balance BIGINT DEFAULT 5000000,
                 referrer_id BIGINT DEFAULT NULL,
                 ref_earned BIGINT DEFAULT 0
             )
@@ -47,14 +47,14 @@ async def init_db():
 
 async def get_user_data(user_id: int):
     async with pool.acquire() as conn:
-        await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING", user_id)
+        await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 5000000) ON CONFLICT (user_id) DO NOTHING", user_id)
         row = await conn.fetchrow("SELECT balance, ref_earned FROM users WHERE user_id = $1", user_id)
         refs = await conn.fetchval("SELECT COUNT(*) FROM users WHERE referrer_id = $1", user_id)
         return {"balance": row["balance"], "ref_earned": row["ref_earned"], "refs_count": refs}
 
 async def add_bal(user_id: int, delta: int):
     async with pool.acquire() as conn:
-        await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 0) ON CONFLICT (user_id) DO NOTHING", user_id)
+        await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 5000000) ON CONFLICT (user_id) DO NOTHING", user_id)
         await conn.execute("UPDATE users SET balance = balance + $1 WHERE user_id = $2", delta, user_id)
 
 async def reward_referrer(user_id: int, deposit_amount: int):

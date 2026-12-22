@@ -108,7 +108,7 @@ class RbxDepReq(BaseModel):
 async def api_rbx_deposit(req: RbxDepReq):
     if req.amount < 10000000:
         return {"error": "Минимум 10 000 000"}
-    net_amount = int(req.amount * 0.90)
+       net_amount = req.amount
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{req.user_id}:{net_amount}"),
         InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{req.user_id}")
@@ -117,9 +117,8 @@ async def api_rbx_deposit(req: RbxDepReq):
         ADMIN_ID,
         f"📥 <b>ПОПОЛНЕНИЕ ИЗ ROBLOX</b>\n\n"
         f"👤 Игрок: @{req.username} (ID: <code>{req.user_id}</code>)\n"
-        f"🎮 Его ник в Roblox: <code>{req.nick}</code>\n"
-        f"💸 Перевёл в игре: <b>{req.amount:,}</b>\n"
-        f"💰 К зачислению (-10%): <b>{net_amount:,}</b>".replace(",", " "),
+        f"🎮 Ник в Roblox: <code>{req.nick}</code>\n"
+        f"💰 К зачислению (100%): <b>{net_amount:,}</b>".replace(",", " "),
         parse_mode="HTML",
         reply_markup=kb
     )
@@ -207,13 +206,15 @@ async def api_withdraw(req: WithdrawReq):
     data = await get_user_data(req.user_id)
     if req.amount < 30000000 or req.amount > data["balance"]:
         return {"error": "Минимум 30 000 000 и не больше баланса"}
+    net_payout = int(req.amount * 0.90)
     await add_bal(req.user_id, -req.amount)
     await bot.send_message(
         ADMIN_ID,
         f"📤 <b>НОВАЯ ЗАЯВКА НА ВЫВОД</b>\n\n"
         f"👤 Игрок: @{req.username} (ID: <code>{req.user_id}</code>)\n"
         f"🎮 Ник в Roblox: <code>{req.nick}</code>\n"
-        f"💰 Сумма: <b>{req.amount:,}</b>".replace(",", " "),
+        f"💳 Списано с баланса: <b>{req.amount:,}</b>\n"
+        f"💸 Выдать в Roblox (-10%): <b>{net_payout:,}</b>".replace(",", " "),
         parse_mode="HTML"
     )
     upd = await get_user_data(req.user_id)

@@ -108,7 +108,7 @@ class RbxDepReq(BaseModel):
 async def api_rbx_deposit(req: RbxDepReq):
     if req.amount < 10000000:
         return {"error": "Минимум 10 000 000"}
-       net_amount = req.amount
+    net_amount = req.amount
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{req.user_id}:{net_amount}"),
         InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{req.user_id}")

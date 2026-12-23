@@ -80,6 +80,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
     <div class="usr" id="usr">👤 Игрок</div>
     <div class="bal-wrap">    
       <div style="background:rgba(56,189,248,0.15);border:1px solid #38bdf8;color:#7dd3fc;padding:4px 8px;border-radius:10px;font-weight:800;font-size:12px;margin-right:6px;white-space:nowrap">❄️ <span id="snow">0</span></div>
+    <button id="adm-btn" class="hbtn" style="display:none;background:#f59e0b;color:#000;padding:4px 8px" onclick="openAdmin()">👑</button>
 
       <div class="bal" id="bal">0</div>
       <button class="hbtn" onclick="openM('dep-m')">+</button>
@@ -216,6 +217,20 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
     <button class="btn" onclick="sendOut()">Вывести</button>
   </div>
 </div>
+    <div class="modal" id="adm-m">
+    <div class="m-box">
+      <div class="m-title"><span>👑 Админ-панель</span><span style="cursor:pointer" onclick="closeM('adm-m')">✕</span></div>
+      <div id="adm-stats" style="font-size:12px;color:#cbd5e1;background:#090c14;padding:8px;border-radius:10px;margin-bottom:10px">Загрузка статистики...</div>
+      <input class="inp" id="adm-uid" type="number" placeholder="User ID игрока (например: 123456789)">
+      <input class="inp" id="adm-val" type="text" placeholder="Сумма (+ или -) или новый ник Roblox">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
+        <button class="btn" style="background:#10b981;padding:10px" onclick="sendAdmin('give_bal')">💰 Выдать валюту</button>
+        <button class="btn" style="background:#0284c7;padding:10px" onclick="sendAdmin('give_snow')">❄️ Выдать ❄️</button>
+      </div>
+      <button class="btn" style="background:#6366f1;padding:10px" onclick="sendAdmin('set_nick')">🎮 Сменить ник Roblox</button>
+    </div>
+  </div>
+
 <script>
 const tg = window.Telegram?.WebApp;
 if (tg) tg.expand();
@@ -603,6 +618,24 @@ async function openSnowCase() {
   if (d.error) { alert(d.error); return; }
   bal = d.balance; snow = d.snowflakes; upd(); draw();
   alert(`🎄 Из Новогоднего кейса выпало: +${fmt(d.prize)} валюты!`);
+}
+const MY_ADMIN_ID = 5916757244;
+if (user.id === MY_ADMIN_ID) document.getElementById('adm-btn').style.display = 'inline-block';
+
+async function openAdmin() {
+  openM('adm-m');
+  const r = await fetch('/api/admin/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: user.id, action: 'stats' }) });
+  const d = await r.json();
+  if (d.ok) document.getElementById('adm-stats').innerHTML = `👥 Игроков: <b>${d.users}</b><br>💰 Всего валюты: <b>${fmt(d.total_bal)}</b><br>❄️ Всего снежинок: <b>${d.total_snow}</b>`;
+}
+
+async function sendAdmin(act) {
+  const tid = parseInt(document.getElementById('adm-uid').value) || 0;
+  const val = document.getElementById('adm-val').value;
+  const r = await fetch('/api/admin/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: user.id, target_id: tid, action: act, value: val }) });
+  const d = await r.json();
+  alert(d.msg || d.error || 'Готово');
+  if (d.ok) { syncUser(); openAdmin(); }
 }
 
 syncUser(); upd(); draw();

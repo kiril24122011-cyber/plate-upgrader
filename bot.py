@@ -322,6 +322,70 @@ async def cmd_start(message: types.Message):
         InlineKeyboardButton(text="🚀 Открыть Апгрейдер", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
     await message.answer("🔥 Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nЖми кнопку ниже, чтобы крутить апгрейды и открывать кейсы:", reply_markup=kb)
+class AdminActionReq(BaseModel):
+    admin_id: int
+    target_id: int = 0
+    action: str
+    value: str = ""
+
+@app.post("/api/admin/stats")
+async def api_admin_stats(req: AdminActionReq):
+    if req.admin_id != ADMIN_ID:
+        return {"error": "Нет доступа"}
+    async with pool.acquire() as conn:
+        users_cnt = await conn.fetchval("SELECT COUNT(*) FROM users")
+        total_bal = await conn.fetchval("SELECT COALESCE(SUM(balance), 0) FROM users")
+        total_snow = await conn.fetchval("SELECT COALESCE(SUM(snowflakes), 0) FROM users")
+    return {"ok": True, "users": users_cnt, "total_bal": total_bal, "total_snow": total_snow}
+
+@app.post("/api/admin/action")
+async def api_admin_action(req: AdminActionReq):
+    if req.admin_id != ADMIN_ID:
+        return {"error": "Нет доступа"}
+    if req.action == "give_bal":
+        await add_bal(req.target_id, int(req.value))
+        return {"ok": True, "msg": f"Баланс игрока {req.target_id} изменён на {req.value}"}
+    elif req.action == "give_snow":
+        await add_snow(req.target_id, int(req.value))
+        return {"ok": True, "msg": f"Снежинки игрока {req.target_id} изменены на {req.value}"}
+    elif req.action == "set_nick":
+        global RBX_NICK
+        RBX_NICK = req.value.strip()
+        return {"ok": True, "msg": f"Ник Roblox обновлён на: {RBX_NICK}"}
+    return {"error": "Неизвестное действие"}
+
+@dp.message(Command("admin"))
+async def cmd_admin(msg: types.Message):
+    if msg.from_user.id != ADMIN_ID:
+        return
+    async with pool.acquire() as conn:
+        users_cnt = await conn.fetchval("SELECT COUNT(*) FROM users")
+        total_bal = await conn.fetchval("SELECT COALESCE(SUM(balance), 0) FROM users")
+    await msg.answer(
+        f"👑 <b>АДМИН-ПАНЕЛЬ</b>\n\n"
+        f"👥 Всего игроков: <b>{users_cnt}</b>\n"
+        f"💰 Валюты на руках: <b>{total_bal:,}</b>\n\n"
+        f"📢 Рассылка всем игрокам:\n<code>/broadcast Ваш текст</code>".replace(",", " "),
+        parse_mode="HTML"
+    )
+
+@dp.message(Command("broadcast"))
+async def cmd_broadcast(msg: types.Message):
+    if msg.from_user.id != ADMIN_ID:
+        return
+    text = msg.text.replace("/broadcast", "", 1).strip()
+    if not text:
+        return await msg.answer("Напишите текст после команды: <code>/broadcast Всем привет!</code>", parse_mode="HTML")
+    async with pool.acquire() as conn:
+        rows = await conn.fetch("SELECT user_id FROM users")
+    sent = 0
+    for r in rows:
+        try:
+            await bot.send_message(r["user_id"], text, parse_mode="HTML")
+            sent += 1
+        except Exception:
+            pass
+    await msg.answer(f"✅ Рассылка завершена! Доставлено: <b>{sent}</b> из <b>{len(rows)}</b>.", parse_mode="HTML")
 
 async def main():
     await init_db()

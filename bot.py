@@ -53,8 +53,7 @@ async def get_user_data(user_id: int):
         row = await conn.fetchrow("SELECT balance, ref_earned, COALESCE(snowflakes, 0) as snowflakes FROM users WHERE user_id = $1", user_id)
         refs = await conn.fetchval("SELECT COUNT(*) FROM users WHERE referrer_id = $1", user_id)
         return {"balance": row["balance"], "ref_earned": row["ref_earned"], "refs_count": refs, "snowflakes": row["snowflakes"]}
-
-    async def add_bal(user_id: int, delta: int):
+async def add_bal(user_id: int, delta: int):
     async with pool.acquire() as conn:
         await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 5000000) ON CONFLICT (user_id) DO NOTHING", user_id)
         await conn.execute("UPDATE users SET balance = balance + $1 WHERE user_id = $2", delta, user_id)

@@ -78,7 +78,9 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 
   <div class="header">
     <div class="usr" id="usr">👤 Игрок</div>
-    <div class="bal-wrap">
+    <div class="bal-wrap">    
+      <div style="background:rgba(56,189,248,0.15);border:1px solid #38bdf8;color:#7dd3fc;padding:4px 8px;border-radius:10px;font-weight:800;font-size:12px;margin-right:6px;white-space:nowrap">❄️ <span id="snow">0</span></div>
+
       <div class="bal" id="bal">0</div>
       <button class="hbtn" onclick="openM('dep-m')">+</button>
       <button class="hbtn out" onclick="openM('out-m')">Вывод</button>
@@ -132,6 +134,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
       <div style="display:flex;align-items:center"><div class="case-icon">👑</div><div><div style="font-weight:800;font-size:15px;color:#fbbf24">Кейс Миллиардера</div><div style="font-size:12px;color:var(--muted)">Дроп: 30M — 250M</div></div></div>
       <button class="hbtn" style="padding:10px 14px;background:var(--gold);color:#000" onclick="openCase('c3', 75000000)">75 000 000</button>
     </div>
+        <div class="case-card" style="border-color:#38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a5f)">
+      <div style="display:flex;align-items:center"><div class="case-icon">❄️</div><div><div style="font-weight:800;font-size:15px;color:#7dd3fc">Новогодний кейс</div><div style="font-size:12px;color:#bae6fd">Дроп: 15M — 200M (❄️ от 5M+)</div></div></div>
+      <button class="hbtn" style="padding:10px 14px;background:#0284c7" onclick="openSnowCase()">25 ❄️</button>
+    </div>
+
     <div class="msg" id="case-msg"></div>
   </div>
     <div id="tab-crash" style="display:none">
@@ -214,7 +221,7 @@ const tg = window.Telegram?.WebApp;
 if (tg) tg.expand();
 const user = tg?.initDataUnsafe?.user || { id: 0, first_name: 'Игрок', username: 'unknown' };
 document.getElementById('usr').innerText = '👤 ' + user.first_name;
-
+let snow = 0;
 const TARGETS = new Array(
   { id: 'p1', pct: 70, label: '70%' },
   { id: 'p2', pct: 50, label: '50%' },
@@ -253,6 +260,7 @@ async function syncUser() {
     const r = await fetch(`/api/user/${user.id}`);
     const d = await r.json();
     bal = d.balance || 0;
+        snow = d.snowflakes || 0;
     if (d.rbx_nick) document.getElementById('adm-rbx').innerText = d.rbx_nick;
     if (d.ref_link) document.getElementById('ref-inp').value = d.ref_link;
     document.getElementById('ref-cnt').innerText = d.refs_count || 0;
@@ -350,6 +358,7 @@ async function openCase(cid, price) {
       requestAnimationFrame(frame);
     } else {
       busy = false; bal = serverData.balance; upd(); draw();
+            checkSnow(serverData);
       msg.innerText = `🎉 Вам выпало: +${fmt(serverData.prize)} валюты!`;
       msg.style.color = '#10b981';
       if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
@@ -433,6 +442,7 @@ function say(t, c) { const m = document.getElementById('msg'); m.innerText = t; 
 
 function draw() {
   document.getElementById('bal').innerText = fmt(bal);
+    const elSnow = document.getElementById('snow'); if (elSnow) elSnow.innerText = snow;
   document.getElementById('bet-range').max = Math.max(1000000, bal);
     const crR = document.getElementById('cr-range'); if (crR) crR.max = Math.max(1000000, bal);
     document.getElementById('grid').innerHTML = TARGETS.map(i => {
@@ -510,6 +520,7 @@ async function spin() {
       if (serverData.win) { say(`🎉 ПОБЕДА! +${fmt(targetVal)} валюты`, '#10b981'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); }
       else { say('❌ Не повезло! Ставка сгорела', '#ef4444'); if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); }
       upd(); draw();
+            checkSnow(serverData);
     }
   }
 
@@ -567,6 +578,7 @@ async function handleCrash() {
     car.style.transform = 'none';
     if (d.ok) {
       bal = d.balance; upd(); draw();
+            checkSnow(d);
       mEl.className = 'crash-mult win';
       msg.innerText = `🎉 Успели! Выигрыш +${fmt(d.win)} (x${takeMult.toFixed(2)})`; msg.style.color = '#10b981';
       if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
@@ -575,6 +587,21 @@ async function handleCrash() {
       msg.innerText = '💥 Не успели! Тачка разбилась'; msg.style.color = '#ef4444';
     }
   }
+}
+function checkSnow(d) {
+  if (d.snowflakes !== undefined) { snow = d.snowflakes; draw(); }
+  if (d.snow_drop > 0) alert(`❄️ Вам выпало +${d.snow_drop} снежинок!`);
+}
+
+async function openSnowCase() {
+  if (busy || snow < 25) { alert('❌ Нужно 25 ❄️ снежинок! Играйте в Апгрейд, Кейсы или Краш со ставкой от 5 000 000.'); return; }
+  busy = true;
+  const r = await fetch('/api/open_snow_case', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, bet: 0 }) });
+  const d = await r.json();
+  busy = false;
+  if (d.error) { alert(d.error); return; }
+  bal = d.balance; snow = d.snowflakes; upd(); draw();
+  alert(`🎄 Из Новогоднего кейса выпало: +${fmt(d.prize)} валюты!`);
 }
 
 syncUser(); upd(); draw();

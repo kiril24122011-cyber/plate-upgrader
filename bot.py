@@ -27,9 +27,9 @@ PACKAGES = {
 }
 
 CASES = {
-    "c1": {"name": "Кейс Новичка", "price": 5000000, "drops": [(1000000, 65), (2500000, 23), (6000000, 10), (12000000, 2)]},
-    "c2": {"name": "Кейс Блатных", "price": 20000000, "drops": [(7000000, 65), (14000000, 23), (28000000, 10), (45000000, 2)]},
-    "c3": {"name": "Кейс Миллиардера", "price": 75000000, "drops": [(30000000, 65), (55000000, 23), (110000000, 10), (250000000, 2)]},
+    "c1": {"name": "Кейс Новичка", "price": 5000000, "drops": [(1000000, 60), (2500000, 25), (6000000, 12), (12000000, 3)]},
+    "c2": {"name": "Кейс Блатных", "price": 20000000, "drops": [(7000000, 60), (14000000, 25), (28000000, 12), (45000000, 3)]},
+    "c3": {"name": "Кейс Миллиардера", "price": 75000000, "drops": [(30000000, 60), (55000000, 25), (110000000, 12), (250000000, 3)]},
 }
 
 async def init_db():
@@ -134,7 +134,7 @@ async def api_spin(req: SpinReq):
     data = await get_user_data(req.user_id)
     if req.bet < 1000000 or req.bet > data["balance"] or req.target <= req.bet:
         return {"error": "Ошибка ставки или баланса"}
-    chance = min(65.0, max(1.0, (req.bet / req.target) * 70.0))
+    chance = min(70.0, max(1.0, (req.bet / req.target) * 76.0))
     roll = random.uniform(0, 100)
     win = roll <= chance
     await add_bal(req.user_id, -req.bet)

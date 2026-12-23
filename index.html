@@ -216,7 +216,7 @@ const user = tg?.initDataUnsafe?.user || { id: 0, first_name: 'Игрок', user
 document.getElementById('usr').innerText = '👤 ' + user.first_name;
 
 const TARGETS = new Array(
-  { id: 'p1', pct: 65, label: '65%' },
+  { id: 'p1', pct: 70, label: '70%' },
   { id: 'p2', pct: 50, label: '50%' },
   { id: 'p3', pct: 35, label: '35%' },
   { id: 'p4', pct: 25, label: '25%' },
@@ -436,7 +436,7 @@ function draw() {
   document.getElementById('bet-range').max = Math.max(1000000, bal);
     const crR = document.getElementById('cr-range'); if (crR) crR.max = Math.max(1000000, bal);
     document.getElementById('grid').innerHTML = TARGETS.map(i => {
-    const winSum = Math.floor(bet * (70 / i.pct));
+    const winSum = Math.floor(bet * (76 / i.pct));
     return `<div class="card ${i.id===selId?'sel':''}" onclick="pick('${i.id}')"><div style="font-size:18px;font-weight:900;color:#60a5fa;margin-bottom:3px">${i.label}</div><div class="money-val" style="font-size:13px">${fmt(winSum)}</div></div>`;
   }).join('');
 }
@@ -451,10 +451,10 @@ function upd() {
     document.getElementById('whl').style.background = 'conic-gradient(#10b981 0deg, #1b2238 0deg)';
     document.getElementById('pct').innerText = '0.00%'; btn.disabled = true; btn.innerText = 'Выберите процент'; return;
   }
-  const targetVal = Math.floor(bet * (70 / item.pct));
+  const targetVal = Math.floor(bet * (76 / item.pct));
   s2.innerHTML = `<div class="lbl">Выигрыш (${item.label})</div><div class="money-val">${fmt(targetVal)}</div>`;
   if (bet > bal || bet < 1000000) { btn.disabled = true; btn.innerText = 'Минимум 1 000 000'; return; }
-  let ch = Math.min(65, Math.max(1, (bet / targetVal) * 70));
+  let ch = Math.min(70, Math.max(1, (bet / targetVal) * 76));
   document.getElementById('whl').style.background = `conic-gradient(#10b981 ${(ch/100)*360}deg, #1b2238 0deg)`;
   document.getElementById('pct').innerText = ch.toFixed(2) + '%'; btn.disabled = false; btn.innerText = 'КРУТИТЬ АПГРЕЙД';
 }
@@ -462,7 +462,7 @@ function upd() {
 async function spin() {
    const item = TARGETS.find(i => i.id === selId);
   if (busy || !item || bet > bal || bet < 1000000) return;
-  const targetVal = Math.floor(bet * (70 / item.pct));
+  const targetVal = Math.floor(bet * (76 / item.pct));
   busy = true; document.getElementById('btn').disabled = true; say('Крутим колесо...', '#fff');
 
   const ptr = document.getElementById('ptr');

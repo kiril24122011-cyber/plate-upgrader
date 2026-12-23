@@ -176,7 +176,7 @@ async def api_crash_start(req: CrashStartReq):
     await add_bal(req.user_id, -req.bet)
     r = random.random()
     # Честный генератор точки взрыва (с небольшим преимуществом дома ~5%)
-    crash_at = 1.00 if r < 0.10 else round(min(15.0, max(1.01, 0.85 / (1.0 - r))), 2)
+    crash_at = 1.00 if r < 0.15 else round(min(15.0, max(1.01, 0.85 / (1.0 - r))), 2)
     crash_games[req.user_id] = {"bet": req.bet, "crash_at": crash_at}
     upd = await get_user_data(req.user_id)
     return {"ok": True, "crash_at": crash_at, "balance": upd["balance"]}

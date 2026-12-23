@@ -354,7 +354,7 @@ async def api_admin_action(req: AdminActionReq):
         return {"ok": True, "msg": f"Ник Roblox обновлён на: {RBX_NICK}"}
     return {"error": "Неизвестное действие"}
 
-@dp.message(Command("admin"))
+@dp.message(F.text == "/admin")
 async def cmd_admin(msg: types.Message):
     if msg.from_user.id != ADMIN_ID:
         return
@@ -369,7 +369,7 @@ async def cmd_admin(msg: types.Message):
         parse_mode="HTML"
     )
 
-@dp.message(Command("broadcast"))
+@dp.message(F.text.startswith("/broadcast"))
 async def cmd_broadcast(msg: types.Message):
     if msg.from_user.id != ADMIN_ID:
         return

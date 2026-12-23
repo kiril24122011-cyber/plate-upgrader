@@ -295,9 +295,8 @@ async function openCase(cid, price) {
   wrap.classList.add('show');
 
   const pool = CASE_POOLS[cid];
-  const winIdx = 55;
   let html = '';
-  for (let i = 0; i < 62; i++) {
+  for (let i = 0; i < 150; i++) {
     const val = pool[Math.floor(Math.random() * pool.length)];
     const rar = getRarity(val, pool);
     html += `<div class="r-item ${rar}" id="ri-${i}"><div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(val / 1000000)}M</div></div>`;
@@ -306,11 +305,58 @@ async function openCase(cid, price) {
   track.style.transition = 'none';
   track.style.transform = 'translateX(0px)';
   track.innerHTML = html;
-  void track.offsetWidth;
 
-  const targetX = -(winIdx * 112 + 52 + (Math.floor(Math.random() * 50) - 25));
-  track.style.transition = 'transform 4.3s cubic-bezier(0.06, 0.9, 0.22, 1)';
-  track.style.transform = `translateX(${targetX}px)`;
+  let curX = 0;
+  let serverData = null;
+  let stopStart = null;
+  let startX = 0;
+  let totalDist = 0;
+  let last = performance.now();
+  const speed = 1.1; // Скорость прокрутки ленты
+  const brakeTime = 2800; // Время плавного торможения (2.8 сек)
+
+  function frame(now) {
+    const dt = now - last;
+    last = now;
+
+    if (!serverData) {
+      curX += dt * speed;
+      track.style.transform = `translateX(${-curX}px)`;
+      requestAnimationFrame(frame);
+      return;
+    }
+
+    if (!stopStart) {
+      stopStart = now;
+      startX = curX;
+      // Выбираем карточку на 9 позиций правее (полностью за пределами экрана)
+      const winIdx = Math.min(142, Math.floor(startX / 112) + 9);
+      const winCard = document.getElementById('ri-' + winIdx);
+      if (winCard) {
+        winCard.className = 'r-item ' + getRarity(serverData.prize, pool);
+        winCard.innerHTML = `<div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(serverData.prize / 1000000)}M</div>`;
+      }
+      const jitter = Math.floor(Math.random() * 44) - 22;
+      const targetX = winIdx * 112 + 52 + jitter;
+      totalDist = targetX - startX;
+    }
+
+    const t = Math.min(1, (now - stopStart) / brakeTime);
+    const ease = 1 - Math.pow(1 - t, 3);
+    curX = startX + totalDist * ease;
+    track.style.transform = `translateX(${-curX}px)`;
+
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      busy = false; bal = serverData.balance; upd(); draw();
+      msg.innerText = `🎉 Вам выпало: +${fmt(serverData.prize)} валюты!`;
+      msg.style.color = '#10b981';
+      if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+    }
+  }
+
+  requestAnimationFrame(frame);
 
   try {
     const r = await fetch('/api/open_case', {
@@ -319,19 +365,7 @@ async function openCase(cid, price) {
     });
     const d = await r.json();
     if (d.error) { busy = false; wrap.classList.remove('show'); msg.innerText = d.error; return; }
-
-    const winCard = document.getElementById('ri-' + winIdx);
-    if (winCard) {
-      winCard.className = 'r-item ' + getRarity(d.prize, pool);
-      winCard.innerHTML = `<div style="font-size:10px;color:#94a3b8;margin-bottom:3px">💰</div><div>${(d.prize / 1000000)}M</div>`;
-    }
-
-    setTimeout(() => {
-      busy = false; bal = d.balance; upd(); draw();
-      msg.innerText = `🎉 Вам выпало: +${fmt(d.prize)} валюты!`;
-      msg.style.color = '#10b981';
-      if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-    }, 4400);
+    serverData = d;
   } catch (e) { busy = false; wrap.classList.remove('show'); msg.innerText = 'Ошибка сети'; }
 }
 

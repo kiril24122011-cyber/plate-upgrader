@@ -41,21 +41,29 @@ async def init_db():
                 user_id BIGINT PRIMARY KEY,
                 balance BIGINT DEFAULT 5000000,
                 referrer_id BIGINT DEFAULT NULL,
-                ref_earned BIGINT DEFAULT 0
+                ref_earned BIGINT DEFAULT 0,                 
+                snowflakes INT DEFAULT 0
             )
         """)
 
 async def get_user_data(user_id: int):
     async with pool.acquire() as conn:
         await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 5000000) ON CONFLICT (user_id) DO NOTHING", user_id)
-        row = await conn.fetchrow("SELECT balance, ref_earned FROM users WHERE user_id = $1", user_id)
+        await conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS snowflakes INT DEFAULT 0")
+        row = await conn.fetchrow("SELECT balance, ref_earned, COALESCE(snowflakes, 0) as snowflakes FROM users WHERE user_id = $1", user_id)
         refs = await conn.fetchval("SELECT COUNT(*) FROM users WHERE referrer_id = $1", user_id)
-        return {"balance": row["balance"], "ref_earned": row["ref_earned"], "refs_count": refs}
+        return {"balance": row["balance"], "ref_earned": row["ref_earned"], "refs_count": refs, "snowflakes": row["snowflakes"]}
 
-async def add_bal(user_id: int, delta: int):
+    async def add_bal(user_id: int, delta: int):
     async with pool.acquire() as conn:
         await conn.execute("INSERT INTO users (user_id, balance) VALUES ($1, 5000000) ON CONFLICT (user_id) DO NOTHING", user_id)
         await conn.execute("UPDATE users SET balance = balance + $1 WHERE user_id = $2", delta, user_id)
+async def add_snow(user_id: int, amt: int):
+    async with pool.acquire() as conn:
+        await conn.execute("UPDATE users SET snowflakes = GREATEST(0, COALESCE(snowflakes, 0) + $1) WHERE user_id = $2", amt, user_id)
+
+def roll_snow():
+    return random.randint(1, 3) if random.random() < 0.25 else 0
 
 async def reward_referrer(user_id: int, deposit_amount: int):
     async with pool.acquire() as conn:
@@ -140,8 +148,11 @@ async def api_spin(req: SpinReq):
     await add_bal(req.user_id, -req.bet)
     if win:
         await add_bal(req.user_id, req.target)
+    snow = roll_snow() if req.bet >= 5000000 else 0
+    if snow:
+        await add_snow(req.user_id, snow)
     upd = await get_user_data(req.user_id)
-    return {"win": win, "roll": roll, "balance": upd["balance"]}
+    return {"win": win, "roll": roll, "balance": upd["balance"], "snowflakes": upd["snowflakes"], "snow_drop": snow}
 
 class CaseReq(BaseModel):
     user_id: int
@@ -160,13 +171,28 @@ async def api_open_case(req: CaseReq):
     weights = [d[1] for d in case["drops"]]
     prize = random.choices(amounts, weights=weights, k=1)[0]
     await add_bal(req.user_id, prize)
+    snow = roll_snow()
+    if snow:
+        await add_snow(req.user_id, snow)
     upd = await get_user_data(req.user_id)
-    return {"prize": prize, "balance": upd["balance"]}
+    return {"prize": prize, "balance": upd["balance"], "snowflakes": upd["snowflakes"], "snow_drop": snow}
 crash_games = {}
 
 class CrashStartReq(BaseModel):
     user_id: int
     bet: int
+
+
+@app.post("/api/open_snow_case")
+async def api_open_snow_case(req: CrashStartReq):
+    data = await get_user_data(req.user_id)
+    if data.get("snowflakes", 0) < 25:
+        return {"error": "Нужно 25 ❄️ снежинок!"}
+    await add_snow(req.user_id, -25)
+    prize = random.choices([15000000, 35000000, 80000000, 200000000], weights=[55, 28, 14, 3])[0]
+    await add_bal(req.user_id, prize)
+    upd = await get_user_data(req.user_id)
+    return {"ok": True, "prize": prize, "balance": upd["balance"], "snowflakes": upd["snowflakes"]}
 
 @app.post("/api/crash_start")
 async def api_crash_start(req: CrashStartReq):
@@ -192,8 +218,11 @@ async def api_crash_cashout(req: CrashCashoutReq):
         return {"error": "Не успели забрать!"}
     win_amt = int(game["bet"] * req.mult)
     await add_bal(req.user_id, win_amt)
+    snow = roll_snow() if game["bet"] >= 5000000 else 0
+    if snow:
+        await add_snow(req.user_id, snow)
     upd = await get_user_data(req.user_id)
-    return {"ok": True, "win": win_amt, "balance": upd["balance"]}
+    return {"ok": True, "win": win_amt, "balance": upd["balance"], "snowflakes": upd["snowflakes"], "snow_drop": snow}
 
 class WithdrawReq(BaseModel):
     user_id: int

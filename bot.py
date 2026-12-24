@@ -111,24 +111,23 @@ class RbxDepReq(BaseModel):
     nick: str
     amount: int
 
+pending_deps = {}
+
 @app.post("/api/rbx_deposit")
 async def api_rbx_deposit(req: RbxDepReq):
     if req.amount < 10000000:
         return {"error": "Минимум 10 000 000"}
-    net_amount = req.amount
-    kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{req.user_id}:{net_amount}"),
-        InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{req.user_id}")
-    ]])
-    await bot.send_message(
-        ADMIN_ID,
-        f"📥 <b>ПОПОЛНЕНИЕ ИЗ ROBLOX</b>\n\n"
-        f"👤 Игрок: @{req.username} (ID: <code>{req.user_id}</code>)\n"
-        f"🎮 Ник в Roblox: <code>{req.nick}</code>\n"
-        f"💰 К зачислению (100%): <b>{net_amount:,}</b>".replace(",", " "),
-        parse_mode="HTML",
-        reply_markup=kb
-    )
+    pending_deps[req.user_id] = {"nick": req.nick, "amount": req.amount, "username": req.username}
+    try:
+        await bot.send_message(
+            req.user_id,
+            f"📸 <b>ПОДТВЕРЖДЕНИЕ ПЕРЕВОДА</b>\n\n"
+            f"Чтобы заявка на <b>{req.amount:,}</b> (ник: <code>{req.nick}</code>) ушла на проверку, "
+            f"<b>отправьте в этот чат скриншот</b> успешного перевода в Roblox!".replace(",", " "),
+            parse_mode="HTML"
+        )
+    except Exception:
+        pass
     return {"ok": True}
 
 class SpinReq(BaseModel):
@@ -228,40 +227,91 @@ class WithdrawReq(BaseModel):
     username: str
     nick: str
     amount: int
-
-@app.post("/api/withdraw")
+OPERATORS = [5916757244, 9177280329]
+@app.post("/api/withdraw") 
 async def api_withdraw(req: WithdrawReq):
     data = await get_user_data(req.user_id)
     if req.amount < 30000000 or req.amount > data["balance"]:
         return {"error": "Минимум 30 000 000 и не больше баланса"}
     net_payout = int(req.amount * 0.90)
     await add_bal(req.user_id, -req.amount)
-    await bot.send_message(
-        ADMIN_ID,
-        f"📤 <b>НОВАЯ ЗАЯВКА НА ВЫВОД</b>\n\n"
-        f"👤 Игрок: @{req.username} (ID: <code>{req.user_id}</code>)\n"
-        f"🎮 Ник в Roblox: <code>{req.nick}</code>\n"
-        f"💳 Списано с баланса: <b>{req.amount:,}</b>\n"
-        f"💸 Выдать в Roblox (-10%): <b>{net_payout:,}</b>".replace(",", " "),
-        parse_mode="HTML"
-    )
+       for op_id in OPERATORS:
+        try:
+            await bot.send_message(
+                op_id,
+                f"📤 <b>НОВАЯ ЗАЯВКА НА ВЫВОД</b>\n\n"
+                f"👤 Игрок: @{req.username} (ID: <code>{req.user_id}</code>)\n"
+                f"🎮 Ник в Roblox: <code>{req.nick}</code>\n"
+                f"📉 Списано с баланса: <b>{req.amount:,}</b>\n"
+                f"💸 Выдать в Roblox (-10%): <b>{net_payout:,}</b>".replace(",", " "),
+                parse_mode="HTML"
+            )
+        except Exception:
+            pass
+
     upd = await get_user_data(req.user_id)
     return {"ok": True, "balance": upd["balance"]}
 
+
+@dp.message(F.photo)
+async def handle_deposit_screenshot(msg: types.Message):
+    dep = pending_deps.pop(msg.from_user.id, None)
+    if not dep:
+        return await msg.answer("⚠️ Сначала создайте заявку на пополнение в мини-приложении (нажмите «Я перевёл»), а затем отправьте скриншот.")
+    net_amount = dep["amount"]
+    kb = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{msg.from_user.id}:{net_amount}"),
+        InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{msg.from_user.id}")
+    ]])
+    photo_id = msg.photo[-1].file_id
+    for op_id in OPERATORS:
+        try:
+            await bot.send_photo(
+                op_id,
+                photo=photo_id,
+                caption=(
+                    f"📥 <b>ПОПОЛНЕНИЕ ИЗ ROBLOX (ЧЕК)</b>\n\n"
+                    f"👤 Игрок: @{dep['username']} (ID: <code>{msg.from_user.id}</code>)\n"
+                    f"🎮 Ник в Roblox: <code>{dep['nick']}</code>\n"
+                    f"💰 К зачислению (100%): <b>{net_amount:,}</b>".replace(",", " ")
+                ),
+                parse_mode="HTML",
+                reply_markup=kb
+            )
+        except Exception:
+            pass
+    await msg.answer("✅ Скриншот получен и отправлен оператору! Ожидайте зачисления валюты.")
+
 @dp.callback_query(F.data.startswith("ok:"))
 async def approve_dep(call: types.CallbackQuery):
+    if call.from_user.id not in OPERATORS:
+        return await call.answer("Нет доступа", show_alert=True)
     _, uid_s, amt_s = call.data.split(":")
     uid, amt = int(uid_s), int(amt_s)
     await add_bal(uid, amt)
     await reward_referrer(uid, amt)
-    await call.message.edit_text(text=call.message.text + "\n\n✅ <b>ОДОБРЕНО И НАЧИСЛЕНО</b>", parse_mode="HTML")
-    await bot.send_message(uid, f"✅ Ваш перевод из Roblox подтверждён! Зачислено <b>{amt:,}</b> валюты.".replace(",", " "), parse_mode="HTML")
+    old_txt = call.message.caption or call.message.text or ""
+    new_txt = old_txt + f"\n\n✅ <b>ОДОБРЕНО И НАЧИСЛЕНО</b> (@{call.from_user.username or call.from_user.id})"
+    if call.message.caption:
+        await call.message.edit_caption(caption=new_txt, parse_mode="HTML")
+    else:
+        await call.message.edit_text(text=new_txt, parse_mode="HTML")
+    await bot.send_message(uid, f"🎉 Ваш перевод из Roblox подтверждён! Зачислено <b>{amt:,}</b> валюты.".replace(",", " "), parse_mode="HTML")
+    await call.answer("Зачислено!")
 
 @dp.callback_query(F.data.startswith("no:"))
 async def reject_dep(call: types.CallbackQuery):
+    if call.from_user.id not in OPERATORS:
+        return await call.answer("Нет доступа", show_alert=True)
     uid = int(call.data.split(":")[1])
-    await call.message.edit_text(text=call.message.text + "\n\n❌ <b>ОТКЛОНЕНО</b>", parse_mode="HTML")
-    await bot.send_message(uid, "❌ Ваша заявка на пополнение из Roblox отклонена.")
+    old_txt = call.message.caption or call.message.text or ""
+    new_txt = old_txt + f"\n\n❌ <b>ОТКЛОНЕНО</b> (@{call.from_user.username or call.from_user.id})"
+    if call.message.caption:
+        await call.message.edit_caption(caption=new_txt, parse_mode="HTML")
+    else:
+        await call.message.edit_text(text=new_txt, parse_mode="HTML")
+    await bot.send_message(uid, "❌ Ваша заявка на пополнение из Roblox отклонена (проверьте скриншот).")
+    await call.answer("Отклонено")
 
 @dp.pre_checkout_query()
 async def pre_checkout(query: PreCheckoutQuery):

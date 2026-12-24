@@ -376,7 +376,7 @@ async def cmd_start(message: types.Message):
                         ref_id = cand
                 except ValueError:
                     pass
-            await conn.execute("INSERT INTO users (user_id, balance, referrer_id) VALUES ($1, 0, $2)", uid, ref_id)
+            await conn.execute("INSERT INTO users (user_id, balance, referrer_id) VALUES ($1, 5000000, $2)", uid, ref_id)
             if ref_id:
                 try:
                     await bot.send_message(ref_id, "🎉 По вашей ссылке зарегистрировался новый друг! Вы будете получать 10% от всех его пополнений.")

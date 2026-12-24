@@ -1,4 +1,4 @@
-import asyncio, random, os, asyncpg
+import asyncio, random, os, asyncpg, re
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -386,6 +386,7 @@ async def cmd_start(message: types.Message):
         InlineKeyboardButton(text="🚀 Открыть Апгрейдер", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
     await message.answer("🔥 Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nЖми кнопку ниже, чтобы крутить апгрейды и открывать кейсы:", reply_markup=kb)
+    
 class MarketCreateReq(BaseModel):
     user_id: int
     nick: str
@@ -410,17 +411,39 @@ async def api_market_list(user_id: int = 0):
         )
     return {"lots": [dict(r) for r in rows]}
 
+LAT_TO_CYR = str.maketrans("ABEKMHOPCTYX", "АВЕКМНОРСТУХ")
+RESTRICTED_COMBOS = {"ХУЙ", "БЛЯ", "СУК", "ЛОХ"}
+
 @app.post("/api/market/create")
 async def api_market_create(req: MarketCreateReq):
     if req.rarity not in ["Мифический", "Легендарный"]:
         return {"error": "Доступны только Мифический и Легендарный номера"}
-    if not req.plate.strip() or not req.nick.strip() or req.price < 1000000:
-        return {"error": "Заполните все поля (мин. цена 1 000 000)"}
+    raw = req.plate.strip().upper().replace(" ", "").translate(LAT_TO_CYR)
+    if not re.fullmatch(r"[АВЕКМНОРСТУХ]\d{3}[АВЕКМНОРСТУХ]{2}\d{2}", raw):
+        return {"error": "Неверный формат! Пишите строго: Буква, 3 цифры, 2 буквы, 2 цифры (например: А777АА77)"}
+    if (raw[0] + raw[4:6]) in RESTRICTED_COMBOS:
+        return {"error": "Такое сочетание букв запрещено!"}
+    plate = f"{raw[0]}{raw[1:4]}{raw[4:6]} {raw[6:8]}"
+    if not req.nick.strip() or len(req.nick.strip()) > 25:
+        return {"error": "Укажите корректный ник в Roblox"}
+    if req.price < 1000000 or req.price > 100000000000 or req.gov_price < 0 or req.gov_price > 100000000000:
+        return {"error": "Цена должна быть от 1 000 000 до 100 000 000 000"}
     async with pool.acquire() as conn:
+        cnt = await conn.fetchval("SELECT COUNT(*) FROM market_lots WHERE seller_id = $1 AND status = 'active'", req.user_id)
+        if cnt >= 2:
+            return {"error": "Можно выставить максимум 2 номера одновременно"}
         await conn.execute(
             "INSERT INTO market_lots (seller_id, seller_nick, plate, rarity, luck, gov_price, price) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            req.user_id, req.nick.strip(), req.plate.strip().upper(), req.rarity, req.luck.strip() or "Нет", req.gov_price, req.price
+            req.user_id, req.nick.strip(), plate, req.rarity, req.luck.strip()[:12] or "Нет", req.gov_price, req.price
         )
+    return {"ok": True}
+
+@app.post("/api/market/admin_del")
+async def api_market_admin_del(req: MarketActionReq):
+    if req.user_id not in OPERATORS:
+        return {"error": "Нет доступа"}
+    async with pool.acquire() as conn:
+        await conn.execute("UPDATE market_lots SET status = 'cancelled' WHERE id = $1", req.lot_id)
     return {"ok": True}
 
 @app.post("/api/market/buy")

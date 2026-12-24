@@ -386,7 +386,7 @@ async def cmd_start(message: types.Message):
         InlineKeyboardButton(text="🚀 Открыть Апгрейдер", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
     await message.answer("🔥 Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nЖми кнопку ниже, чтобы крутить апгрейды и открывать кейсы:", reply_markup=kb)
-    class MarketCreateReq(BaseModel):
+class MarketCreateReq(BaseModel):
     user_id: int
     nick: str
     plate: str

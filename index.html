@@ -684,7 +684,7 @@ async function loadMarket() {
     return `<div style="background:#111827;border:1px solid #1f2937;border-radius:14px;padding:12px;margin-bottom:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
         <span style="background:#fff;color:#000;font-weight:900;padding:3px 8px;border-radius:6px;font-family:monospace;font-size:14px;border:2px solid #000">${l.plate}</span>
-        ${badge}
+                <div>${badge}${user.id === MY_ADMIN_ID ? `<button style="background:#ef4444;color:#fff;border:none;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:6px;cursor:pointer" onclick="mktAct('admin_del',${l.id})">🗑</button>` : ''}</div>
       </div>
       <div style="font-size:12px;color:#cbd5e1;margin:4px 0">🍀 Удача: <b>${l.luck || 'Нет'}</b> · 🏛 Гос. цена: <b>${fmt(l.gov_price)}</b></div>
       <div style="font-size:11px;color:#94a3b8">👤 Продавец: <b>${l.seller_nick}</b></div>

@@ -417,7 +417,7 @@ async function sendRbxDep() {
     body: JSON.stringify({ user_id: user.id, username: user.username || user.first_name, nick, amount: sum })
   });
   const d = await r.json();
-  if (d.ok) { closeM('dep-m'); say('⏳ Заявка отправлена! Ожидайте проверки админа', '#3b82f6'); }
+    if (d.ok) { closeM('dep-m'); say('📸 Отправьте скриншот перевода в чат с ботом!', '#3b82f6'); alert('📸 Заявка создана! Теперь закройте мини-приложение и отправьте скриншот перевода в чат с ботом.'); }
 }
 
 async function buyPack(packId) {

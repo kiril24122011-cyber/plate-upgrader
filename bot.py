@@ -43,7 +43,21 @@ async def init_db():
                 referrer_id BIGINT DEFAULT NULL,
                 ref_earned BIGINT DEFAULT 0,                 
                 snowflakes INT DEFAULT 0
-            )
+            );
+                        CREATE TABLE IF NOT EXISTS market_lots (
+                id SERIAL PRIMARY KEY,
+                seller_id BIGINT,
+                seller_nick TEXT,
+                plate TEXT,
+                rarity TEXT,
+                luck TEXT DEFAULT 'Нет',
+                gov_price BIGINT,
+                price BIGINT,
+                status TEXT DEFAULT 'active',
+                buyer_id BIGINT DEFAULT 0,
+                buyer_nick TEXT DEFAULT ''
+            );
+
         """)
 
 async def get_user_data(user_id: int):
@@ -372,6 +386,108 @@ async def cmd_start(message: types.Message):
         InlineKeyboardButton(text="🚀 Открыть Апгрейдер", web_app=WebAppInfo(url=WEBAPP_URL))
     ]])
     await message.answer("🔥 Добро пожаловать! Курс: 1 ⭐ = 5 000 000 валюты.\nЖми кнопку ниже, чтобы крутить апгрейды и открывать кейсы:", reply_markup=kb)
+    class MarketCreateReq(BaseModel):
+    user_id: int
+    nick: str
+    plate: str
+    rarity: str
+    luck: str = "Нет"
+    gov_price: int
+    price: int
+
+class MarketActionReq(BaseModel):
+    user_id: int
+    lot_id: int
+    nick: str = ""
+
+@app.get("/api/market/list")
+async def api_market_list(user_id: int = 0):
+    async with pool.acquire() as conn:
+        await conn.execute("ALTER TABLE market_lots ADD COLUMN IF NOT EXISTS luck TEXT DEFAULT 'Нет'")
+        rows = await conn.fetch(
+            "SELECT * FROM market_lots WHERE status = 'active' OR (status = 'escrow' AND (seller_id = $1 OR buyer_id = $1)) ORDER BY id DESC LIMIT 50",
+            user_id
+        )
+    return {"lots": [dict(r) for r in rows]}
+
+@app.post("/api/market/create")
+async def api_market_create(req: MarketCreateReq):
+    if req.rarity not in ["Мифический", "Легендарный"]:
+        return {"error": "Доступны только Мифический и Легендарный номера"}
+    if not req.plate.strip() or not req.nick.strip() or req.price < 1000000:
+        return {"error": "Заполните все поля (мин. цена 1 000 000)"}
+    async with pool.acquire() as conn:
+        await conn.execute(
+            "INSERT INTO market_lots (seller_id, seller_nick, plate, rarity, luck, gov_price, price) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            req.user_id, req.nick.strip(), req.plate.strip().upper(), req.rarity, req.luck.strip() or "Нет", req.gov_price, req.price
+        )
+    return {"ok": True}
+
+@app.post("/api/market/buy")
+async def api_market_buy(req: MarketActionReq):
+    if not req.nick.strip():
+        return {"error": "Укажите ваш ник в Roblox"}
+    data = await get_user_data(req.user_id)
+    async with pool.acquire() as conn:
+        lot = await conn.fetchrow("SELECT * FROM market_lots WHERE id = $1 AND status = 'active'", req.lot_id)
+        if not lot:
+            return {"error": "Лот уже куплен или снят"}
+        if lot["seller_id"] == req.user_id:
+            return {"error": "Нельзя купить свой же лот"}
+        if data["balance"] < lot["price"]:
+            return {"error": "Недостаточно валюты на балансе"}
+        await add_bal(req.user_id, -lot["price"])
+        await conn.execute("UPDATE market_lots SET status = 'escrow', buyer_id = $1, buyer_nick = $2 WHERE id = $3", req.user_id, req.nick.strip(), req.lot_id)
+    try:
+        await bot.send_message(
+            lot["seller_id"],
+            f"🏪 <b>ВАШ НОМЕР КУПИЛИ НА РЫНКЕ!</b>\n\n"
+            f"🚘 Номер: <code>{lot['plate']}</code> ({lot['rarity']} | 🍀 Удача: {lot['luck']})\n"
+            f"💰 Сумма в гаранте: <b>{lot['price']:,}</b>\n"
+            f"🎮 Ник покупателя в Roblox: <code>{req.nick.strip()}</code>\n\n"
+            f"Зайдите в игру и передайте номер покупателю — как только он нажмёт «Номер получен», валюта поступит вам на баланс!".replace(",", " "),
+            parse_mode="HTML"
+        )
+    except Exception:
+        pass
+    upd = await get_user_data(req.user_id)
+    return {"ok": True, "balance": upd["balance"]}
+
+@app.post("/api/market/confirm")
+async def api_market_confirm(req: MarketActionReq):
+    async with pool.acquire() as conn:
+        lot = await conn.fetchrow("SELECT * FROM market_lots WHERE id = $1 AND status = 'escrow' AND buyer_id = $2", req.lot_id, req.user_id)
+        if not lot:
+            return {"error": "Сделка не найдена"}
+        payout = lot["price"]
+        await add_bal(lot["seller_id"], payout)
+        await conn.execute("UPDATE market_lots SET status = 'sold' WHERE id = $1", req.lot_id)
+    try:
+        await bot.send_message(lot["seller_id"], f"✅ Покупатель подтвердил получение номера <code>{lot['plate']}</code>! Вам зачислено <b>{payout:,}</b> (0% комиссии).".replace(",", " "), parse_mode="HTML")
+    except Exception:
+        pass
+    return {"ok": True}
+
+@app.post("/api/market/cancel")
+async def api_market_cancel(req: MarketActionReq):
+    async with pool.acquire() as conn:
+        lot = await conn.fetchrow("SELECT * FROM market_lots WHERE id = $1", req.lot_id)
+        if not lot:
+            return {"error": "Лот не найден"}
+        if lot["status"] == "active" and lot["seller_id"] == req.user_id:
+            await conn.execute("UPDATE market_lots SET status = 'cancelled' WHERE id = $1", req.lot_id)
+            return {"ok": True, "msg": "Лот снят с продажи"}
+        if lot["status"] == "escrow" and lot["buyer_id"] == req.user_id:
+            await conn.execute("UPDATE market_lots SET status = 'dispute' WHERE id = $1", req.lot_id)
+            for op_id in OPERATORS:
+                try:
+                    await bot.send_message(op_id, f"🚨 <b>СПОР ПО СДЕЛКЕ НА РЫНКЕ #{lot['id']}</b>\nНомер: <code>{lot['plate']}</code> | Цена: <b>{lot['price']:,}</b>\nПродавец: <code>{lot['seller_id']}</code> ({lot['seller_nick']})\nПокупатель: <code>{lot['buyer_id']}</code> ({lot['buyer_nick']})".replace(",", " "), parse_mode="HTML")
+                except Exception:
+                    pass
+            return {"ok": True, "msg": "🚨 Спор отправлен администрации! Средства заморожены до разбора."}
+    return {"error": "Нет прав"}
+
+
 class AdminActionReq(BaseModel):
     admin_id: int
     target_id: int = 0

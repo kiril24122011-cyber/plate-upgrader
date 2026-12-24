@@ -235,7 +235,7 @@ async def api_withdraw(req: WithdrawReq):
         return {"error": "Минимум 30 000 000 и не больше баланса"}
     net_payout = int(req.amount * 0.90)
     await add_bal(req.user_id, -req.amount)
-       for op_id in OPERATORS:
+    for op_id in OPERATORS:
         try:
             await bot.send_message(
                 op_id,

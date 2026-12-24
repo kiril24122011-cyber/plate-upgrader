@@ -178,6 +178,23 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
       <button class="btn" onclick="copyRef()">Скопировать ссылку</button>
     </div>
   </div>
+    <div id="tab-mkt" style="display:none">
+    <button class="btn" style="background:linear-gradient(90deg,#10b981,#059669);margin-bottom:10px" onclick="const f=document.getElementById('mkt-form');f.style.display=f.style.display==='none'?'block':'none'">➕ Выставить свой номер</button>
+    <div id="mkt-form" style="display:none;background:#111827;border:1px solid #1f2937;border-radius:14px;padding:12px;margin-bottom:12px">
+      <div style="font-weight:800;font-size:14px;margin-bottom:8px;color:#34d399">🚘 Выставить номер на продажу</div>
+      <input class="inp" id="m-plate" type="text" placeholder="Название номера (например: А777АА 77)">
+      <select class="inp" id="m-rar">
+        <option value="Мифический">🔴 Мифический</option>
+        <option value="Легендарный">🟡 Легендарный</option>
+      </select>
+      <input class="inp" id="m-luck" type="text" placeholder="🍀 Удача (например: Нет, x2, x5, x10)">
+      <input class="inp" id="m-gov" type="number" placeholder="🏛 Цена у государства (в валюте)">
+      <input class="inp" id="m-price" type="number" placeholder="💰 Ваша цена продажи (мин. 1 000 000)">
+      <input class="inp" id="m-nick" type="text" placeholder="🎮 Ваш ник в Roblox">
+      <button class="btn" style="background:#3b82f6" onclick="createLot()">Опубликовать лот (0% комиссии)</button>
+    </div>
+    <div id="mkt-list">Загрузка рынка...</div>
+  </div>
 </div>
 <div class="nav"><div class="nav-in">
   <button class="nbtn active" id="nb-upg" onclick="swTab('upg')"><span>🎯</span><span>Апгрейд</span></button>
@@ -185,6 +202,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
   <button class="nbtn" id="nb-crash" onclick="swTab('crash')"><span>🏎️</span><span>Краш</span></button>
 
   <button class="nbtn" id="nb-ref" onclick="swTab('ref')"><span>🤝</span><span>Друзья</span></button>
+      <button class="nbtn" id="nb-mkt" onclick="swTab('mkt');loadMarket()"><span>🏪</span><span>Рынок</span></button>
 </div></div>
 <div class="modal" id="dep-m">
   <div class="m-box">
@@ -286,7 +304,7 @@ async function syncUser() {
 
 function swTab(t) {
   if (busy) return;
-  new Array('upg', 'case', 'crash', 'ref').forEach(k => {
+    new Array('upg', 'case', 'crash', 'ref', 'mkt').forEach(k => {
     document.getElementById('tab-' + k).style.display = k === t ? 'block' : 'none';
     document.getElementById('nb-' + k).className = k === t ? 'nbtn active' : 'nbtn';
   });
@@ -636,6 +654,80 @@ async function sendAdmin(act) {
   const d = await r.json();
   alert(d.msg || d.error || 'Готово');
   if (d.ok) { syncUser(); openAdmin(); }
+}
+async function loadMarket() {
+  const el = document.getElementById('mkt-list');
+  el.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:12px">Обновление лотов...</div>';
+  const r = await fetch('/api/market/list?user_id=' + user.id);
+  const d = await r.json();
+  if (!d.lots || d.lots.length === 0) { el.innerHTML = '<div style="text-align:center;color:#64748b;padding:20px">На рынке пока нет номеров. Станьте первым!</div>'; return; }
+  el.innerHTML = d.lots.map(l => {
+    const badge = l.rarity === 'Мифический'
+      ? '<span style="color:#f87171;font-weight:800">🔴 Мифический</span>'
+      : '<span style="color:#facc15;font-weight:800">🟡 Легендарный</span>';
+    let btns = '';
+    if (l.status === 'escrow') {
+      if (l.buyer_id === user.id) {
+        btns = `<div style="font-size:11px;color:#38bdf8;margin:6px 0">🔒 Оплата заморожена. Заберите номер у <b>${l.seller_nick}</b> в Roblox!</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                  <button class="btn" style="background:#10b981;padding:8px" onclick="mktAct('confirm',${l.id})">✅ Номер получен</button>
+                  <button class="btn" style="background:#ef4444;padding:8px" onclick="mktAct('cancel',${l.id})">🚨 Спор</button>
+                </div>`;
+      } else {
+        btns = `<div style="font-size:11px;color:#fbbf24;margin-top:6px">⏳ Куплено! Передайте номер игроку <b>${l.buyer_nick}</b> в Roblox, чтобы получить оплату.</div>`;
+      }
+    } else if (l.seller_id === user.id) {
+      btns = `<button class="btn" style="background:#475569;padding:8px;margin-top:6px" onclick="mktAct('cancel',${l.id})">❌ Снять с продажи</button>`;
+    } else {
+      btns = `<button class="btn" style="background:#2563eb;padding:8px;margin-top:6px" onclick="buyLot(${l.id},${l.price})">🛒 Купить за ${fmt(l.price)}</button>`;
+    }
+    return `<div style="background:#111827;border:1px solid #1f2937;border-radius:14px;padding:12px;margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <span style="background:#fff;color:#000;font-weight:900;padding:3px 8px;border-radius:6px;font-family:monospace;font-size:14px;border:2px solid #000">${l.plate}</span>
+        ${badge}
+      </div>
+      <div style="font-size:12px;color:#cbd5e1;margin:4px 0">🍀 Удача: <b>${l.luck || 'Нет'}</b> · 🏛 Гос. цена: <b>${fmt(l.gov_price)}</b></div>
+      <div style="font-size:11px;color:#94a3b8">👤 Продавец: <b>${l.seller_nick}</b></div>
+      ${btns}
+    </div>`;
+  }).join('');
+}
+
+async function createLot() {
+  const body = {
+    user_id: user.id,
+    plate: document.getElementById('m-plate').value,
+    rarity: document.getElementById('m-rar').value,
+    luck: document.getElementById('m-luck').value || 'Нет',
+    gov_price: parseInt(document.getElementById('m-gov').value) || 0,
+    price: parseInt(document.getElementById('m-price').value) || 0,
+    nick: document.getElementById('m-nick').value
+  };
+  const r = await fetch('/api/market/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (d.error) { alert(d.error); return; }
+  document.getElementById('mkt-form').style.display = 'none';
+  document.getElementById('m-plate').value = '';
+  loadMarket();
+}
+
+async function buyLot(id, price) {
+  if (bal < price) { alert('❌ Недостаточно валюты на балансе!'); return; }
+  const nick = prompt('Введите ваш точный ник в Roblox, чтобы продавец передал вам номер:');
+  if (!nick) return;
+  const r = await fetch('/api/market/buy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, lot_id: id, nick: nick }) });
+  const d = await r.json();
+  if (d.error) { alert(d.error); return; }
+  bal = d.balance; upd(); draw(); loadMarket();
+  alert('🔒 Оплата заморожена в гаранте! Заберите номер в Roblox и нажмите «Номер получен».');
+}
+
+async function mktAct(act, id) {
+  const r = await fetch('/api/market/' + act, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: user.id, lot_id: id }) });
+  const d = await r.json();
+  if (d.error) { alert(d.error); return; }
+  if (d.msg) alert(d.msg);
+  loadMarket();
 }
 
 syncUser(); upd(); draw();

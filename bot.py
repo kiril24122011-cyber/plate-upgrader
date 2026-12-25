@@ -266,7 +266,8 @@ async def api_withdraw(req: WithdrawReq):
     upd = await get_user_data(req.user_id)
     return {"ok": True, "balance": upd["balance"]}
 
-
+import time
+done_deps = {}
 @dp.message(F.photo)
 async def handle_deposit_screenshot(msg: types.Message):
         if msg.forward_origin or msg.forward_date:
@@ -274,10 +275,10 @@ async def handle_deposit_screenshot(msg: types.Message):
     dep = pending_deps.pop(msg.from_user.id, None)
     if not dep:
         return await msg.answer("⚠️ Сначала создайте заявку на пополнение в мини-приложении (нажмите «Я перевёл»), а затем отправьте скриншот.")
-    net_amount = dep["amount"]
+       dep_id = str(int(time.time() * 1000))
     kb = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{msg.from_user.id}:{net_amount}"),
-        InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{msg.from_user.id}")
+        InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{msg.from_user.id}:{net_amount}:{dep_id}"),
+        InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{msg.from_user.id}:{dep_id}")
     ]])
     photo_id = msg.photo[-1].file_id
     for op_id in OPERATORS:
@@ -302,12 +303,23 @@ async def handle_deposit_screenshot(msg: types.Message):
 async def approve_dep(call: types.CallbackQuery):
     if call.from_user.id not in OPERATORS:
         return await call.answer("Нет доступа", show_alert=True)
-    _, uid_s, amt_s = call.data.split(":")
-    uid, amt = int(uid_s), int(amt_s)
+    parts = call.data.split(":")
+    uid, amt = int(parts[1]), int(parts[2])
+    dep_id = parts[3] if len(parts) > 3 else f"{uid}_{amt}_{call.message.date}"
+    if dep_id in done_deps:
+        old_txt = call.message.caption or call.message.text or ""
+        new_txt = old_txt + f"\n\n⚠️ <b>УЖЕ ОБРАБОТАНО:</b> {done_deps[dep_id]}"
+        if call.message.caption:
+            await call.message.edit_caption(caption=new_txt, parse_mode="HTML")
+        else:
+            await call.message.edit_text(text=new_txt, parse_mode="HTML")
+        return await call.answer(f"Уже выполнил: {done_deps[dep_id]}", show_alert=True)
+    who = f"@{call.from_user.username}" if call.from_user.username else str(call.from_user.id)
+    done_deps[dep_id] = f"✅ Одобрил {who}"
     await add_bal(uid, amt)
     await reward_referrer(uid, amt)
     old_txt = call.message.caption or call.message.text or ""
-    new_txt = old_txt + f"\n\n✅ <b>ОДОБРЕНО И НАЧИСЛЕНО</b> (@{call.from_user.username or call.from_user.id})"
+    new_txt = old_txt + f"\n\n✅ <b>ОДОБРЕНО И НАЧИСЛЕНО</b> ({who})"
     if call.message.caption:
         await call.message.edit_caption(caption=new_txt, parse_mode="HTML")
     else:
@@ -319,9 +331,21 @@ async def approve_dep(call: types.CallbackQuery):
 async def reject_dep(call: types.CallbackQuery):
     if call.from_user.id not in OPERATORS:
         return await call.answer("Нет доступа", show_alert=True)
-    uid = int(call.data.split(":")[1])
+    parts = call.data.split(":")
+    uid = int(parts[1])
+    dep_id = parts[2] if len(parts) > 2 else f"{uid}_no_{call.message.date}"
+    if dep_id in done_deps:
+        old_txt = call.message.caption or call.message.text or ""
+        new_txt = old_txt + f"\n\n⚠️ <b>УЖЕ ОБРАБОТАНО:</b> {done_deps[dep_id]}"
+        if call.message.caption:
+            await call.message.edit_caption(caption=new_txt, parse_mode="HTML")
+        else:
+            await call.message.edit_text(text=new_txt, parse_mode="HTML")
+        return await call.answer(f"Уже выполнил: {done_deps[dep_id]}", show_alert=True)
+    who = f"@{call.from_user.username}" if call.from_user.username else str(call.from_user.id)
+    done_deps[dep_id] = f"❌ Отклонил {who}"
     old_txt = call.message.caption or call.message.text or ""
-    new_txt = old_txt + f"\n\n❌ <b>ОТКЛОНЕНО</b> (@{call.from_user.username or call.from_user.id})"
+    new_txt = old_txt + f"\n\n❌ <b>ОТКЛОНЕНО</b> ({who})"
     if call.message.caption:
         await call.message.edit_caption(caption=new_txt, parse_mode="HTML")
     else:

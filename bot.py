@@ -281,6 +281,8 @@ async def handle_deposit_screenshot(msg: types.Message):
         InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{msg.from_user.id}:{net_amount}:{dep_id}"),
         InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{msg.from_user.id}:{dep_id}")
     ]])
+    photo_id = msg.photo[-1].file_id
+    for op_id in OPERATORS:
         try:
             await bot.send_photo(
                 op_id,

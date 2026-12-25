@@ -269,6 +269,8 @@ async def api_withdraw(req: WithdrawReq):
 
 @dp.message(F.photo)
 async def handle_deposit_screenshot(msg: types.Message):
+        if msg.forward_origin or msg.forward_date:
+            return await msg.answer("❌ Нельзя пересылать сообщения! Отправьте оригинальный скриншот перевода.")
     dep = pending_deps.pop(msg.from_user.id, None)
     if not dep:
         return await msg.answer("⚠️ Сначала создайте заявку на пополнение в мини-приложении (нажмите «Я перевёл»), а затем отправьте скриншот.")

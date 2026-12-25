@@ -270,18 +270,17 @@ import time
 done_deps = {}
 @dp.message(F.photo)
 async def handle_deposit_screenshot(msg: types.Message):
-        if msg.forward_origin or msg.forward_date:
-            return await msg.answer("❌ Нельзя пересылать сообщения! Отправьте оригинальный скриншот перевода.")
+    if msg.forward_origin or msg.forward_date:
+        return await msg.answer("❌ Нельзя пересылать сообщения! Отправьте оригинальный скриншот перевода.")
     dep = pending_deps.pop(msg.from_user.id, None)
     if not dep:
         return await msg.answer("⚠️ Сначала создайте заявку на пополнение в мини-приложении (нажмите «Я перевёл»), а затем отправьте скриншот.")
-       dep_id = str(int(time.time() * 1000))
+    dep_id = str(int(time.time() * 1000))
+    net_amount = dep["amount"]
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(text=f"✅ Зачислить {net_amount:,}".replace(",", " "), callback_data=f"ok:{msg.from_user.id}:{net_amount}:{dep_id}"),
         InlineKeyboardButton(text="❌ Отклонить", callback_data=f"no:{msg.from_user.id}:{dep_id}")
     ]])
-    photo_id = msg.photo[-1].file_id
-    for op_id in OPERATORS:
         try:
             await bot.send_photo(
                 op_id,
